@@ -3,6 +3,7 @@ import { TimeSystem } from './time.js';
 import { Player } from './player.js';
 import { Renderer } from './renderer.js';
 import { InputHandler } from './input.js';
+import { Item } from './item.js';
 
 class Game {
   constructor() {
@@ -469,7 +470,7 @@ class Game {
       this.player.y = data.player.y;
       this.player.health = data.player.health;
       this.player.inventory = data.player.inventory.map(itemData =>
-        new (await import('./item.js')).Item(itemData.name, itemData.description, itemData.consumable)
+        new Item(itemData.name, itemData.description, itemData.consumable)
       );
       
       // Restore time
