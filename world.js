@@ -101,8 +101,9 @@ export class World {
   }
   
   generateRoadNetwork(seed) {
-    // Initialize road map
+    // Initialize road map and intersections
     this.roadMap = Array(this.height).fill(null).map(() => Array(this.width).fill(false));
+    this.intersections = [];
     
     let rng = seed;
     
@@ -580,7 +581,8 @@ export class World {
     // Place POIs near intersections and along roads
     const poiCount = 12 + Math.floor(this.seededRandom(rng++) * 8);
     
-    // Prioritize intersections
+    // Prioritize intersections (ensure array exists)
+    if (!this.intersections) this.intersections = [];
     const shuffledIntersections = [...this.intersections].sort(() => this.seededRandom(rng++) - 0.5);
     
     for (let i = 0; i < Math.min(poiCount, shuffledIntersections.length); i++) {
@@ -897,12 +899,25 @@ export class World {
   }
   
   addZoneTransitions() {
-    this.zoneTransitions = [
-      { x: 0, y: 30, direction: 'west', targetZone: 'west_district', targetX: 78, targetY: 30, name: 'to West District' },
-      { x: 79, y: 30, direction: 'east', targetZone: 'east_district', targetX: 1, targetY: 30, name: 'to East District' },
-      { x: 40, y: 0, direction: 'north', targetZone: 'north_quarter', targetX: 40, targetY: 58, name: 'to North Quarter' },
-      { x: 40, y: 59, direction: 'south', targetZone: 'south_end', targetX: 40, targetY: 1, name: 'to South End' }
-    ];
+    if (this.currentZone === 'enchanted_beginnings') {
+      this.zoneTransitions = [
+        { x: 0, y: 30, direction: 'west', targetZone: 'west_district', targetX: 78, targetY: 30, name: 'to West District' },
+        { x: 79, y: 30, direction: 'east', targetZone: 'east_district', targetX: 1, targetY: 30, name: 'to East District' },
+        { x: 40, y: 0, direction: 'north', targetZone: 'north_quarter', targetX: 40, targetY: 58, name: 'to North Quarter' },
+        { x: 40, y: 59, direction: 'south', targetZone: 'south_end', targetX: 40, targetY: 1, name: 'to South End' }
+      ];
+    } else {
+      // Procedural zones get transitions on all edges
+      const midX = Math.floor(this.width / 2);
+      const midY = Math.floor(this.height / 2);
+      
+      this.zoneTransitions = [
+        { x: 0, y: midY, direction: 'west', targetZone: `${this.currentZone}_west`, targetX: this.width - 2, targetY: midY, name: 'west' },
+        { x: this.width - 1, y: midY, direction: 'east', targetZone: `${this.currentZone}_east`, targetX: 1, targetY: midY, name: 'east' },
+        { x: midX, y: 0, direction: 'north', targetZone: `${this.currentZone}_north`, targetX: midX, targetY: this.height - 2, name: 'north' },
+        { x: midX, y: this.height - 1, direction: 'south', targetZone: `${this.currentZone}_south`, targetX: midX, targetY: 1, name: 'south' }
+      ];
+    }
   }
 
   update(timeSystem, player) {
