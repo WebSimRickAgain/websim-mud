@@ -102,13 +102,7 @@ export class World {
   
   generateRoadNetwork(seed) {
     // Initialize road map
-    this.roadMap = [];
-    for (let y = 0; y < this.height; y++) {
-      this.roadMap[y] = [];
-      for (let x = 0; x < this.width; x++) {
-        this.roadMap[y][x] = false;
-      }
-    }
+    this.roadMap = Array(this.height).fill(null).map(() => Array(this.width).fill(false));
     
     let rng = seed;
     
@@ -293,9 +287,13 @@ export class World {
     }
     
     // Apply roads from road network
+    if (!this.roadMap) {
+      this.roadMap = Array(this.height).fill(null).map(() => Array(this.width).fill(false));
+    }
+    
     for (let y = 0; y < this.height; y++) {
       for (let x = 0; x < this.width; x++) {
-        if (this.roadMap[y][x]) {
+        if (this.roadMap[y] && this.roadMap[y][x]) {
           const roadType = this.roadMap[y][x] === 'main' ? 'street' : 'street';
           this.tiles[y][x] = { type: roadType, char: this.getTileChar(roadType), properties: this.getTileProperties(roadType) };
           
@@ -306,7 +304,7 @@ export class World {
               const nx = x + dx;
               const ny = y + dy;
               if (nx >= 0 && nx < this.width && ny >= 0 && ny < this.height) {
-                if (!this.roadMap[ny][nx] && this.tiles[ny][nx].type === 'grass') {
+                if (this.roadMap[ny] && !this.roadMap[ny][nx] && this.tiles[ny][nx].type === 'grass') {
                   this.tiles[ny][nx] = { type: 'sidewalk', char: this.getTileChar('sidewalk'), properties: this.getTileProperties('sidewalk') };
                 }
               }
@@ -332,7 +330,7 @@ export class World {
               const nx = x + dx;
               const ny = y + dy;
               if (nx >= 0 && nx < this.width && ny >= 0 && ny < this.height) {
-                if (this.roadMap[ny][nx]) {
+                if (this.roadMap[ny] && this.roadMap[ny][nx]) {
                   const dist = Math.abs(dx) + Math.abs(dy);
                   minDist = Math.min(minDist, dist);
                   if (dist <= 3) nearRoad = true;
