@@ -51,81 +51,212 @@ class Game {
   }
 
   handleCommand(cmd) {
-    const parts = cmd.toLowerCase().trim().split(' ');
-    const action = parts[0];
-    const target = parts.slice(1).join(' ');
-
-    switch(action) {
-      case 'look':
-      case 'l':
-        this.look(target);
-        break;
+    const original = cmd.trim();
+    const lower = original.toLowerCase();
+    
+    // Parse command with prepositions
+    const parsed = this.parseCommand(lower);
+    
+    switch(parsed.action) {
+      // Movement
       case 'go':
       case 'move':
-        if (target) this.move(target);
+      case 'walk':
+      case 'run':
+      case 'travel':
+        if (parsed.target) this.move(parsed.target);
         break;
+      case 'enter':
+        this.enter();
+        break;
+      case 'exit':
+      case 'leave':
+        this.exit();
+        break;
+      case 'north': case 'n': this.move('north'); break;
+      case 'south': case 's': this.move('south'); break;
+      case 'east': case 'e': this.move('east'); break;
+      case 'west': case 'w': this.move('west'); break;
+      
+      // Observation
+      case 'look':
+      case 'l':
+        this.look(parsed.target);
+        break;
+      case 'examine':
+      case 'inspect':
+      case 'x':
+        this.examine(parsed.target);
+        break;
+      case 'search':
+        this.search(parsed.target);
+        break;
+      case 'listen':
+        this.listen();
+        break;
+      case 'smell':
+      case 'sniff':
+        this.smell();
+        break;
+      
+      // Manipulation
       case 'take':
       case 'get':
-        if (target) this.take(target);
+      case 'grab':
+      case 'pick':
+      case 'pickup':
+        if (parsed.preposition === 'from' && parsed.object) {
+          this.takeFrom(parsed.target, parsed.object);
+        } else if (parsed.target === 'all') {
+          this.takeAll();
+        } else if (parsed.target) {
+          this.take(parsed.target);
+        }
         break;
       case 'drop':
-        if (target) this.drop(target);
+      case 'discard':
+        if (parsed.target === 'all') {
+          this.dropAll();
+        } else if (parsed.target) {
+          this.drop(parsed.target);
+        }
         break;
+      case 'put':
+      case 'place':
+        if (parsed.preposition === 'in' || parsed.preposition === 'into') {
+          this.putIn(parsed.target, parsed.object);
+        } else if (parsed.preposition === 'on') {
+          this.putOn(parsed.target, parsed.object);
+        } else {
+          this.drop(parsed.target);
+        }
+        break;
+      case 'open':
+        this.open(parsed.target);
+        break;
+      case 'close':
+      case 'shut':
+        this.close(parsed.target);
+        break;
+      
+      // Interaction
+      case 'talk':
+      case 'speak':
+        if (parsed.preposition === 'to' || parsed.preposition === 'with') {
+          this.talk(parsed.object || parsed.target);
+        } else {
+          this.talk(parsed.target);
+        }
+        break;
+      case 'ask':
+        if (parsed.object) {
+          this.ask(parsed.target, parsed.object);
+        } else {
+          this.addMessage('Ask whom about what? (ask [person] about [topic])');
+        }
+        break;
+      case 'tell':
+        if (parsed.object) {
+          this.tell(parsed.target, parsed.object);
+        } else {
+          this.addMessage('Tell whom about what? (tell [person] about [topic])');
+        }
+        break;
+      case 'give':
+      case 'offer':
+        if (parsed.preposition === 'to' && parsed.object) {
+          this.give(`${parsed.target} to ${parsed.object}`);
+        } else {
+          this.give(parsed.target);
+        }
+        break;
+      case 'show':
+        if (parsed.preposition === 'to' && parsed.object) {
+          this.show(parsed.target, parsed.object);
+        } else {
+          this.addMessage('Show what to whom? (show [item] to [person])');
+        }
+        break;
+      case 'greet':
+      case 'wave':
+      case 'hello':
+      case 'hi':
+        this.greet(parsed.target);
+        break;
+      
+      // Items
+      case 'use':
+      case 'activate':
+        if (parsed.preposition === 'on' && parsed.object) {
+          this.useOn(parsed.target, parsed.object);
+        } else {
+          this.use(parsed.target);
+        }
+        break;
+      case 'read':
+        this.read(parsed.target);
+        break;
+      case 'drink':
+      case 'sip':
+        this.drink(parsed.target);
+        break;
+      case 'eat':
+        this.eat(parsed.target);
+        break;
+      case 'wear':
+      case 'equip':
+      case 'don':
+        this.wear(parsed.target);
+        break;
+      case 'remove':
+      case 'unequip':
+      case 'doff':
+      case 'takeoff':
+        this.removeClothing(parsed.target);
+        break;
+      
+      // Environment
+      case 'harvest':
+      case 'gather':
+      case 'collect':
+        this.harvest();
+        break;
+      case 'touch':
+      case 'feel':
+        this.touch(parsed.target);
+        break;
+      case 'sit':
+      case 'rest':
+        this.sit();
+        break;
+      
+      // Combat
+      case 'attack':
+      case 'kill':
+      case 'hit':
+      case 'fight':
+      case 'strike':
+        if (parsed.preposition === 'with' && parsed.object) {
+          this.attackWith(parsed.target, parsed.object);
+        } else {
+          this.attack(parsed.target);
+        }
+        break;
+      
+      // Inventory
       case 'inventory':
       case 'inv':
       case 'i':
         this.showInventory();
         break;
-      case 'talk':
-      case 'speak':
-        if (target) this.talk(target);
-        break;
-      case 'attack':
-      case 'kill':
-        if (target) this.attack(target);
-        break;
-      case 'use':
-        if (target) this.use(target);
-        break;
-      case 'wait':
-        this.wait();
-        break;
-      case 'open':
-        if (target) this.open(target);
-        break;
-      case 'close':
-        if (target) this.close(target);
-        break;
       case 'loot':
-      case 'search':
-        if (target) this.loot(target);
-        else this.loot();
+        this.loot(parsed.target);
         break;
-      case 'read':
-        if (target) this.read(target);
-        break;
-      case 'give':
-        this.give(target);
-        break;
-      case 'wear':
-      case 'equip':
-        if (target) this.wear(target);
-        break;
-      case 'remove':
-      case 'unequip':
-        if (target) this.removeClothing(target);
-        break;
-      case 'examine':
-      case 'inspect':
-        this.examine(target);
-        break;
-      case 'harvest':
-      case 'gather':
-        this.harvest();
-        break;
-      case 'touch':
-      case 'feel':
-        this.touch();
+      
+      // System
+      case 'wait':
+      case 'z':
+        this.wait();
         break;
       case 'save':
         this.saveGame();
@@ -135,11 +266,68 @@ class Game {
         break;
       case 'help':
       case '?':
+      case 'commands':
         this.showHelp();
         break;
+      case 'time':
+        this.showTime();
+        break;
+      case 'status':
+      case 'stats':
+        this.showStatus();
+        break;
+      
       default:
         this.addMessage('Unknown command. Type "help" for available commands.');
     }
+  }
+  
+  parseCommand(cmd) {
+    // Handle multi-word commands with prepositions
+    const prepositions = ['at', 'to', 'from', 'in', 'into', 'on', 'with', 'about', 'for'];
+    
+    // Remove articles for cleaner parsing
+    cmd = cmd.replace(/\b(the|a|an)\b/g, '').replace(/\s+/g, ' ').trim();
+    
+    const words = cmd.split(' ');
+    let action = words[0];
+    
+    // Handle two-word actions
+    if (words.length > 1 && ['pick', 'take', 'look'].includes(words[0])) {
+      if (words[1] === 'up' && words[0] === 'pick') {
+        action = 'pickup';
+        words.splice(1, 1);
+      } else if (words[1] === 'off' && words[0] === 'take') {
+        action = 'takeoff';
+        words.splice(1, 1);
+      } else if (words[1] === 'at' && words[0] === 'look') {
+        action = 'look';
+        words.splice(1, 1);
+      }
+    }
+    
+    let target = '';
+    let preposition = '';
+    let object = '';
+    
+    // Find preposition
+    let prepIndex = -1;
+    for (let i = 1; i < words.length; i++) {
+      if (prepositions.includes(words[i])) {
+        prepIndex = i;
+        preposition = words[i];
+        break;
+      }
+    }
+    
+    if (prepIndex > 0) {
+      target = words.slice(1, prepIndex).join(' ');
+      object = words.slice(prepIndex + 1).join(' ');
+    } else {
+      target = words.slice(1).join(' ');
+    }
+    
+    return { action, target, preposition, object };
   }
 
   move(direction) {
@@ -706,7 +894,17 @@ class Game {
     }
   }
 
-  touch() {
+  touch(target) {
+    if (target) {
+      const npc = this.world.findNPCNear(this.player.x, this.player.y, target);
+      if (npc) {
+        this.addMessage(`You shouldn't touch ${npc.name} without permission.`);
+        return;
+      }
+      this.addMessage(`You can't touch that from here.`);
+      return;
+    }
+    
     const tile = this.world.getTile(this.player.x, this.player.y);
     
     if (tile.type === 'fountain') {
@@ -731,18 +929,395 @@ class Game {
       this.addMessage('Nothing particularly interesting happens.');
     }
   }
+  
+  listen() {
+    const tile = this.world.getTile(this.player.x, this.player.y);
+    const nearbyNPCs = this.world.npcs.filter(npc => 
+      Math.abs(npc.x - this.player.x) <= 3 && 
+      Math.abs(npc.y - this.player.y) <= 3
+    );
+    
+    const sounds = [];
+    
+    if (nearbyNPCs.length > 0) {
+      sounds.push('voices murmuring nearby');
+    }
+    
+    if (tile.type === 'fountain') {
+      sounds.push('water splashing gently');
+    } else if (tile.type === 'water') {
+      sounds.push('water flowing through the canal');
+    } else if (tile.type === 'street') {
+      sounds.push('occasional vehicles passing');
+    } else if (tile.type === 'tree' || tile.type === 'bush') {
+      sounds.push('leaves rustling in the breeze');
+    }
+    
+    const weather = this.timeSystem.weather;
+    if (weather.includes('rain')) {
+      sounds.push('rain pattering on surfaces');
+    } else if (weather.includes('wind')) {
+      sounds.push('wind whistling through the city');
+    }
+    
+    if (sounds.length > 0) {
+      this.addMessage(`You hear: ${sounds.join(', ')}.`, 'interaction');
+    } else {
+      this.addMessage('The city hums with distant ambient noise.');
+    }
+  }
+  
+  smell() {
+    const tile = this.world.getTile(this.player.x, this.player.y);
+    const location = this.world.getLocation(this.player.x, this.player.y);
+    
+    if (location.name.includes('Café') || location.name.includes('Coffee')) {
+      this.addMessage('The rich aroma of freshly brewed coffee fills the air.', 'interaction');
+    } else if (tile.type === 'flowers') {
+      this.addMessage('A sweet, slightly electric scent emanates from the neon flora.', 'interaction');
+    } else if (tile.type === 'tree' || tile.type === 'grass') {
+      this.addMessage('The smell of nature mixed with ozone and city air.', 'interaction');
+    } else if (tile.type === 'water') {
+      this.addMessage('The water smells clean with a faint metallic hint from the nanobots.', 'interaction');
+    } else if (tile.type === 'street') {
+      this.addMessage('Urban smells: exhaust, food vendors, and synthetic materials.', 'interaction');
+    } else {
+      this.addMessage('You smell the typical scents of the modern city.');
+    }
+  }
+  
+  search(target) {
+    if (target) {
+      this.loot(target);
+    } else {
+      // Search current location
+      const items = this.world.getItemsAt(this.player.x, this.player.y);
+      const container = this.world.getContainerAt(this.player.x, this.player.y);
+      
+      if (items.length > 0) {
+        this.addMessage(`You find: ${items.map(i => i.name).join(', ')}`);
+      } else if (container) {
+        this.loot();
+      } else {
+        this.addMessage('You find nothing of interest.');
+      }
+    }
+  }
+  
+  takeFrom(itemName, containerName) {
+    const container = this.world.getContainerAt(this.player.x, this.player.y);
+    if (!container || !container.name.toLowerCase().includes(containerName)) {
+      this.addMessage(`You don't see a ${containerName} here.`);
+      return;
+    }
+    
+    if (!container.opened) {
+      this.addMessage(`The ${container.name} is closed.`);
+      return;
+    }
+    
+    const item = container.contents.find(i => i.name.toLowerCase().includes(itemName));
+    if (item) {
+      const index = container.contents.indexOf(item);
+      container.contents.splice(index, 1);
+      this.player.addItem(item);
+      this.addMessage(`You take the ${item.name} from the ${container.name}.`);
+    } else {
+      this.addMessage(`There's no ${itemName} in the ${container.name}.`);
+    }
+  }
+  
+  takeAll() {
+    const items = this.world.getItemsAt(this.player.x, this.player.y);
+    if (items.length === 0) {
+      this.addMessage('There\'s nothing to take here.');
+      return;
+    }
+    
+    let taken = 0;
+    items.forEach(item => {
+      const newWeight = this.player.getInventoryWeight() + (item.weight || 1);
+      if (newWeight <= this.player.getPocketCapacity()) {
+        this.world.removeItem(item);
+        this.player.addItem(item);
+        taken++;
+      }
+    });
+    
+    if (taken > 0) {
+      this.addMessage(`You take ${taken} item(s).`);
+    } else {
+      this.addMessage('Your pockets are too full!');
+    }
+  }
+  
+  dropAll() {
+    if (this.player.inventory.length === 0) {
+      this.addMessage('You have nothing to drop.');
+      return;
+    }
+    
+    const count = this.player.inventory.length;
+    while (this.player.inventory.length > 0) {
+      const item = this.player.inventory[0];
+      this.player.removeItem(item);
+      this.world.addItem(item, this.player.x, this.player.y);
+    }
+    
+    this.addMessage(`You drop ${count} item(s).`);
+  }
+  
+  putIn(itemName, containerName) {
+    const item = this.player.inventory.find(i => i.name.toLowerCase().includes(itemName));
+    if (!item) {
+      this.addMessage(`You don't have "${itemName}".`);
+      return;
+    }
+    
+    const container = this.world.getContainerAt(this.player.x, this.player.y);
+    if (!container || !container.name.toLowerCase().includes(containerName)) {
+      this.addMessage(`You don't see a ${containerName} here.`);
+      return;
+    }
+    
+    if (!container.opened) {
+      this.addMessage(`The ${container.name} is closed.`);
+      return;
+    }
+    
+    this.player.removeItem(item);
+    container.contents.push(item);
+    this.addMessage(`You put the ${item.name} in the ${container.name}.`);
+  }
+  
+  putOn(itemName, target) {
+    this.addMessage(`You can't put things on that.`);
+  }
+  
+  ask(npcName, topic) {
+    const npc = this.world.findNPCNear(this.player.x, this.player.y, npcName);
+    if (!npc) {
+      this.addMessage(`You don't see "${npcName}" nearby.`);
+      return;
+    }
+    
+    this.addMessage(`You ask ${npc.name} about ${topic}.`, 'interaction');
+    
+    // Context-aware responses
+    if (topic.includes('time') || topic.includes('hour')) {
+      this.addMessage(`${npc.name}: "It's ${this.timeSystem.getTimeString()}."`, 'interaction');
+    } else if (topic.includes('weather')) {
+      this.addMessage(`${npc.name}: "Looks like ${this.timeSystem.weather} to me."`, 'interaction');
+    } else if (topic.includes('location') || topic.includes('where')) {
+      const loc = this.world.getLocation(this.player.x, this.player.y);
+      this.addMessage(`${npc.name}: "This is ${loc.name}."`, 'interaction');
+    } else if (topic.includes('job') || topic.includes('work')) {
+      this.addMessage(`${npc.name}: "I'm ${npc.getCurrentActivity(this.timeSystem)}."`, 'interaction');
+    } else {
+      this.addMessage(`${npc.name}: "I don't know much about that."`, 'interaction');
+    }
+    
+    npc.rememberInteraction('ask', { topic });
+    npc.changeRelationship(2);
+  }
+  
+  tell(npcName, topic) {
+    const npc = this.world.findNPCNear(this.player.x, this.player.y, npcName);
+    if (!npc) {
+      this.addMessage(`You don't see "${npcName}" nearby.`);
+      return;
+    }
+    
+    this.addMessage(`You tell ${npc.name} about ${topic}.`, 'interaction');
+    this.addMessage(`${npc.name}: "Interesting, thanks for telling me."`, 'interaction');
+    npc.rememberInteraction('told', { topic });
+    npc.changeRelationship(1);
+  }
+  
+  show(itemName, npcName) {
+    const item = this.player.inventory.find(i => i.name.toLowerCase().includes(itemName));
+    if (!item) {
+      this.addMessage(`You don't have "${itemName}".`);
+      return;
+    }
+    
+    const npc = this.world.findNPCNear(this.player.x, this.player.y, npcName);
+    if (!npc) {
+      this.addMessage(`You don't see "${npcName}" nearby.`);
+      return;
+    }
+    
+    this.addMessage(`You show the ${item.name} to ${npc.name}.`, 'interaction');
+    this.addMessage(`${npc.name}: "That's quite something!"`, 'interaction');
+    npc.rememberInteraction('shown', { item: item.name });
+    npc.changeRelationship(1);
+  }
+  
+  greet(npcName) {
+    if (!npcName) {
+      const nearbyNPCs = this.world.npcs.filter(npc => 
+        Math.abs(npc.x - this.player.x) <= 3 && 
+        Math.abs(npc.y - this.player.y) <= 3
+      );
+      
+      if (nearbyNPCs.length === 0) {
+        this.addMessage('There\'s no one nearby to greet.');
+        return;
+      }
+      
+      nearbyNPCs.forEach(npc => {
+        const greeting = npc.getTimeGreeting(this.timeSystem.getTimeOfDay());
+        this.addMessage(`${npc.name}: "${greeting}!"`, 'interaction');
+        npc.changeRelationship(1);
+      });
+    } else {
+      const npc = this.world.findNPCNear(this.player.x, this.player.y, npcName);
+      if (npc) {
+        const greeting = npc.getTimeGreeting(this.timeSystem.getTimeOfDay());
+        this.addMessage(`${npc.name}: "${greeting}!"`, 'interaction');
+        npc.changeRelationship(1);
+      } else {
+        this.addMessage(`You don't see "${npcName}" nearby.`);
+      }
+    }
+  }
+  
+  useOn(itemName, targetName) {
+    const item = this.player.inventory.find(i => i.name.toLowerCase().includes(itemName));
+    if (!item) {
+      this.addMessage(`You don't have "${itemName}".`);
+      return;
+    }
+    
+    const npc = this.world.findNPCNear(this.player.x, this.player.y, targetName);
+    if (npc) {
+      this.addMessage(`You use the ${item.name} on ${npc.name}.`);
+      
+      if (item.name.includes('Heal') && npc.health < npc.maxHealth) {
+        npc.health = Math.min(npc.maxHealth, npc.health + 20);
+        this.addMessage(`${npc.name} is healed!`, 'interaction');
+        npc.changeRelationship(15);
+        if (item.consumable) this.player.removeItem(item);
+      } else {
+        this.addMessage(`Nothing happens.`);
+      }
+    } else {
+      this.addMessage(`You can't use that on "${targetName}".`);
+    }
+  }
+  
+  drink(itemName) {
+    if (!itemName) {
+      const tile = this.world.getTile(this.player.x, this.player.y);
+      if (tile.type === 'water') {
+        this.addMessage('You drink from the canal. The nanobots taste... clean?', 'interaction');
+        this.player.heal(5);
+      } else if (tile.type === 'fountain') {
+        this.addMessage('You sip from the fountain. Refreshing!', 'interaction');
+        this.player.heal(3);
+      } else {
+        this.addMessage('There\'s nothing to drink here.');
+      }
+      return;
+    }
+    
+    const item = this.player.inventory.find(i => 
+      i.name.toLowerCase().includes(itemName) && 
+      (i.name.includes('Drink') || i.name.includes('Espresso') || i.name.includes('Water'))
+    );
+    
+    if (item) {
+      this.use(item.name);
+    } else {
+      this.addMessage(`You can't drink the ${itemName}.`);
+    }
+  }
+  
+  eat(itemName) {
+    const item = this.player.inventory.find(i => 
+      i.name.toLowerCase().includes(itemName) && 
+      (i.name.includes('Bar') || i.name.includes('Pastry') || i.name.includes('Food'))
+    );
+    
+    if (item) {
+      this.use(item.name);
+    } else {
+      this.addMessage(`You can't eat that.`);
+    }
+  }
+  
+  attackWith(targetName, itemName) {
+    const weapon = this.player.inventory.find(i => i.name.toLowerCase().includes(itemName));
+    if (!weapon) {
+      this.addMessage(`You don't have "${itemName}".`);
+      return;
+    }
+    
+    this.addMessage(`You attack with the ${weapon.name}!`, 'combat');
+    this.attack(targetName);
+  }
+  
+  sit() {
+    const obj = this.world.getInteractiveObjectAt(this.player.x, this.player.y);
+    if (obj && obj.type === 'bench') {
+      this.addMessage('You sit on the bench and rest for a moment.', 'interaction');
+      this.player.heal(5);
+      this.wait();
+    } else {
+      this.addMessage('You sit on the ground for a moment.');
+      this.wait();
+    }
+  }
+  
+  enter() {
+    const door = this.world.getDoorAt(this.player.x, this.player.y);
+    if (door) {
+      if (!door.open) {
+        this.addMessage('The door is closed. Try opening it first.');
+      } else {
+        this.addMessage(`You enter through the ${door.name}.`);
+      }
+    } else {
+      this.addMessage('There\'s no entrance here.');
+    }
+  }
+  
+  exit() {
+    this.addMessage('You look for an exit...');
+    const transition = this.world.checkZoneTransition(this.player.x, this.player.y);
+    if (transition) {
+      this.addMessage(`You can ${transition.name}.`);
+    } else {
+      this.addMessage('No obvious exits nearby.');
+    }
+  }
+  
+  showTime() {
+    this.addMessage(this.timeSystem.getFullDescription(), 'system');
+  }
+  
+  showStatus() {
+    this.addMessage('=== STATUS ===', 'system');
+    this.addMessage(`Health: ${this.player.health}/${this.player.maxHealth}`);
+    this.addMessage(`Location: ${this.world.getLocation(this.player.x, this.player.y).name}`);
+    this.addMessage(`Zone: ${this.world.currentZone.replace(/_/g, ' ')}`);
+    this.addMessage(`Carrying: ${this.player.getInventoryWeight().toFixed(1)}/${this.player.getPocketCapacity()} weight`);
+  }
 
   showHelp() {
     this.addMessage('=== COMMANDS ===', 'system');
-    this.addMessage('Movement: north/n, south/s, east/e, west/w (or arrow buttons)');
-    this.addMessage('Actions: look [target], take [item], drop [item]');
-    this.addMessage('Environment: examine/inspect [target], harvest/gather, touch/feel');
-    this.addMessage('Clothing: wear [item], remove [slot] (shirt/pants/jacket/shoes)');
-    this.addMessage('Interaction: talk [npc], give [item] to [npc]');
-    this.addMessage('Combat: attack [npc]');
-    this.addMessage('World: open/close [door/chest], loot/search [container]');
-    this.addMessage('Items: use [item], read [sign], inventory/inv');
-    this.addMessage('System: save, load, wait, help');
+    this.addMessage('MOVEMENT: n/s/e/w, go [dir], enter, exit');
+    this.addMessage('LOOK: look, look at [thing], examine [thing], search');
+    this.addMessage('SENSES: listen, smell, touch [thing]');
+    this.addMessage('ITEMS: take [item], take all, drop [item], put [item] in [container]');
+    this.addMessage('         use [item], use [item] on [target], eat/drink [item]');
+    this.addMessage('CLOTHING: wear [item], remove [slot], inventory/inv');
+    this.addMessage('PEOPLE: talk to [npc], ask [npc] about [topic], tell [npc] about [topic]');
+    this.addMessage('        give [item] to [npc], show [item] to [npc], greet [npc]');
+    this.addMessage('CONTAINERS: open/close [thing], loot [thing], take [item] from [container]');
+    this.addMessage('COMBAT: attack [npc], attack [npc] with [item]');
+    this.addMessage('ENVIRONMENT: harvest, sit/rest, read [sign]');
+    this.addMessage('SYSTEM: save, load, wait, time, status, help');
   }
 
   addMessage(text, type = 'normal') {
