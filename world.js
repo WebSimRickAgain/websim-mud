@@ -296,7 +296,7 @@ export class World {
         night: 'charging in shadows'
       });
       drone.hostile = true;
-      drone.addItem(new Item('Damaged Circuit Board', 'Sparks occasionally', false));
+      drone.addItem(new Item('Damaged Circuit Board', 'Sparks occasionally', false, 0, 0, 0.5));
       this.npcs.push(drone);
     }
   }
@@ -330,18 +330,45 @@ export class World {
 
   populateItems() {
     this.items = [
-      new Item('Energy Bar', 'Nutritious and slightly radioactive', true, 45, 29),
-      new Item('Credit Chip', 'Digital currency card', false, 40, 30),
+      new Item('Energy Bar', 'Nutritious and slightly radioactive', true, 45, 29, 0.2),
+      new Item('Credit Chip', 'Digital currency card', false, 40, 30, 0.1),
+      // Starting clothes
+      new Item('Jeans', 'Denim pants with deep pockets', false, 40, 31, 1),
+      new Item('Cargo Pants', 'Military-style with many pockets', false, 41, 31, 1.2),
+      new Item('Hoodie', 'Comfortable with a front pocket', false, 42, 31, 0.8),
+      new Item('Leather Jacket', 'Multiple interior pockets', false, 43, 31, 1.5),
     ];
+    
+    // Add clothing properties
+    const jeans = this.items.find(i => i.name === 'Jeans');
+    if (jeans) {
+      jeans.slot = 'pants';
+      jeans.pockets = 5;
+    }
+    const cargo = this.items.find(i => i.name === 'Cargo Pants');
+    if (cargo) {
+      cargo.slot = 'pants';
+      cargo.pockets = 10;
+    }
+    const hoodie = this.items.find(i => i.name === 'Hoodie');
+    if (hoodie) {
+      hoodie.slot = 'jacket';
+      hoodie.pockets = 3;
+    }
+    const jacket = this.items.find(i => i.name === 'Leather Jacket');
+    if (jacket) {
+      jacket.slot = 'jacket';
+      jacket.pockets = 8;
+    }
   }
   
   generateCityItems(seed) {
     this.items = [];
     let rng = seed;
     const items = [
-      { name: 'Smartphone', desc: 'Cracked screen but still works', consumable: false },
-      { name: 'Energy Drink', desc: 'Contains unknown stimulants', consumable: true },
-      { name: 'Credit Chip', desc: 'Someone dropped this', consumable: false }
+      { name: 'Smartphone', desc: 'Cracked screen but still works', consumable: false, weight: 0.3 },
+      { name: 'Energy Drink', desc: 'Contains unknown stimulants', consumable: true, weight: 0.5 },
+      { name: 'Credit Chip', desc: 'Someone dropped this', consumable: false, weight: 0.1 }
     ];
     
     for (let i = 0; i < 3; i++) {
@@ -349,34 +376,34 @@ export class World {
       const item = items[Math.floor(this.seededRandom(rng) * items.length)];
       const x = Math.floor(this.seededRandom(rng + 1) * this.width);
       const y = Math.floor(this.seededRandom(rng + 2) * this.height);
-      this.items.push(new Item(item.name, item.desc, item.consumable, x, y));
+      this.items.push(new Item(item.name, item.desc, item.consumable, x, y, item.weight));
     }
   }
   
   populateContainers() {
     this.containers = [
       { x: 38, y: 28, type: 'chest', name: 'Storage Locker', locked: false, opened: false, contents: [
-        new Item('Nano-Heal Kit', 'Restores 20 health with nanobots', true),
-        new Item('Plasma Cutter', 'Useful tool or weapon', false),
-        new Item('Credit Chip', 'Worth 50 credits', false)
+        new Item('Nano-Heal Kit', 'Restores 20 health with nanobots', true, 0, 0, 0.3),
+        new Item('Plasma Cutter', 'Useful tool or weapon', false, 0, 0, 2),
+        new Item('Credit Chip', 'Worth 50 credits', false, 0, 0, 0.1)
       ]},
       { x: 45, y: 29, type: 'barrel', name: 'Coffee Bean Container', locked: false, opened: false, contents: [
-        new Item('Espresso Shot', 'Triple strength', true),
-        new Item('Pastry', 'Slightly stale', true)
+        new Item('Espresso Shot', 'Triple strength', true, 0, 0, 0.2),
+        new Item('Pastry', 'Slightly stale', true, 0, 0, 0.3)
       ]},
       { x: 45, y: 22, type: 'chest', name: 'Donation Box', locked: false, opened: false, contents: [
-        new Item('Strange Pendant', 'Hums with energy', false),
-        new Item('Credit Chip', 'Worth 30 credits', false),
-        new Item('Old Book', 'Written in code', false)
+        new Item('Strange Pendant', 'Hums with energy', false, 0, 0, 0.5),
+        new Item('Credit Chip', 'Worth 30 credits', false, 0, 0, 0.1),
+        new Item('Old Book', 'Written in code', false, 0, 0, 1.5)
       ]},
       { x: 15, y: 15, type: 'chest', name: 'Hidden Stash', locked: false, opened: false, contents: [
-        new Item('Multitool', 'Swiss army knife 2.0', false),
-        new Item('Nano-Heal Kit', 'Emergency medical', true),
-        new Item('Skeleton Key Card', 'Universal access', false)
+        new Item('Multitool', 'Swiss army knife 2.0', false, 0, 0, 0.4),
+        new Item('Nano-Heal Kit', 'Emergency medical', true, 0, 0, 0.3),
+        new Item('Skeleton Key Card', 'Universal access', false, 0, 0, 0.1)
       ]},
       { x: 42, y: 31, type: 'crate', name: 'Delivery Box', locked: false, opened: false, contents: [
-        new Item('Smart Rope', 'Self-coiling', false),
-        new Item('LED Flashlight', 'Never needs batteries', false)
+        new Item('Smart Rope', 'Self-coiling', false, 0, 0, 0.6),
+        new Item('LED Flashlight', 'Never needs batteries', false, 0, 0, 0.3)
       ]}
     ];
   }

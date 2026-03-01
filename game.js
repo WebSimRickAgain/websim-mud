@@ -107,6 +107,14 @@ class Game {
       case 'give':
         this.give(target);
         break;
+      case 'wear':
+      case 'equip':
+        if (target) this.wear(target);
+        break;
+      case 'remove':
+      case 'unequip':
+        if (target) this.removeClothing(target);
+        break;
       case 'save':
         this.saveGame();
         break;
@@ -136,6 +144,14 @@ class Game {
     if (!dir) {
       this.addMessage('Invalid direction.');
       return;
+    }
+
+    // Check for fumble when overloaded
+    const fumbledItem = this.player.checkFumble();
+    if (fumbledItem) {
+      this.player.removeItem(fumbledItem);
+      this.world.addItem(fumbledItem, this.player.x, this.player.y);
+      this.addMessage(`Your pockets are too full! You fumble and drop the ${fumbledItem.name}!`, 'combat');
     }
 
     const newPos = {
@@ -227,6 +243,22 @@ class Game {
     const groundItem = items.find(i => i.name.toLowerCase().includes(itemName));
     
     if (groundItem) {
+      // Check if it's clothing
+      if (groundItem.slot) {
+        this.player.addItem(groundItem);
+        this.world.removeItem(groundItem);
+        this.addMessage(`You pick up the ${groundItem.name}.`);
+        return;
+      }
+      
+      // Check pocket capacity
+      const newWeight = this.player.getInventoryWeight() + (groundItem.weight || 1);
+      if (newWeight > this.player.getPocketCapacity()) {
+        this.addMessage(`Your pockets are full! (${newWeight.toFixed(1)}/${this.player.getPocketCapacity()})`, 'combat');
+        this.addMessage('Wear clothes with pockets or drop items first.');
+        return;
+      }
+      
       this.world.removeItem(groundItem);
       this.player.addItem(groundItem);
       this.addMessage(`You take the ${groundItem.name}.`);
@@ -262,13 +294,30 @@ class Game {
   }
 
   showInventory() {
+    const capacity = this.player.getPocketCapacity();
+    const weight = this.player.getInventoryWeight();
+    
+    this.addMessage('=== EQUIPMENT ===', 'system');
+    Object.entries(this.player.equipment).forEach(([slot, item]) => {
+      if (item) {
+        const pockets = item.pockets ? ` (${item.pockets} capacity)` : '';
+        this.addMessage(`  ${slot}: ${item.name}${pockets}`);
+      } else {
+        this.addMessage(`  ${slot}: (empty)`);
+      }
+    });
+    
+    this.addMessage(`\n=== POCKETS (${weight.toFixed(1)}/${capacity} weight) ===`, weight > capacity ? 'combat' : 'system');
     if (this.player.inventory.length === 0) {
-      this.addMessage('Your inventory is empty.');
+      this.addMessage('  (empty)');
     } else {
-      this.addMessage('You are carrying:');
       this.player.inventory.forEach(item => {
-        this.addMessage(`  ${item.name} - ${item.description}`);
+        this.addMessage(`  ${item.name} (${item.weight || 1}) - ${item.description}`);
       });
+    }
+    
+    if (this.player.isOverloaded()) {
+      this.addMessage('⚠ OVERLOADED! You might drop items while moving!', 'combat');
     }
   }
 
@@ -508,10 +557,52 @@ class Game {
     }
   }
   
+  wear(itemName) {
+    const item = this.player.inventory.find(i => i.name.toLowerCase().includes(itemName));
+    
+    if (!item) {
+      this.addMessage(`You don't have "${itemName}".`);
+      return;
+    }
+    
+    if (!item.slot) {
+      this.addMessage(`You can't wear the ${item.name}.`);
+      return;
+    }
+    
+    if (this.player.equipment[item.slot]) {
+      this.addMessage(`Remove your ${this.player.equipment[item.slot].name} first.`);
+      return;
+    }
+    
+    this.player.removeItem(item);
+    const result = this.player.wear(item);
+    this.addMessage(result);
+  }
+  
+  removeClothing(slotName) {
+    const slot = slotName.toLowerCase();
+    if (!this.player.equipment[slot]) {
+      this.addMessage(`You're not wearing anything on your ${slot}.`);
+      return;
+    }
+    
+    const item = this.player.remove(slot);
+    if (item) {
+      this.player.addItem(item);
+      this.addMessage(`You remove the ${item.name}.`);
+      
+      if (this.player.isOverloaded()) {
+        this.addMessage('Warning: Your remaining pockets cannot hold everything!', 'combat');
+      }
+    }
+  }
+
   showHelp() {
     this.addMessage('=== COMMANDS ===', 'system');
     this.addMessage('Movement: north/n, south/s, east/e, west/w (or arrow buttons)');
     this.addMessage('Actions: look [target], take [item], drop [item]');
+    this.addMessage('Clothing: wear [item], remove [slot] (shirt/pants/jacket/shoes)');
     this.addMessage('Interaction: talk [npc], give [item] to [npc]');
     this.addMessage('Combat: attack [npc]');
     this.addMessage('World: open/close [door/chest], loot/search [container]');

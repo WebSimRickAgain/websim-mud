@@ -1,10 +1,11 @@
 export class Item {
-  constructor(name, description, consumable, x = 0, y = 0) {
+  constructor(name, description, consumable, x = 0, y = 0, weight = 1) {
     this.name = name;
     this.description = description;
     this.consumable = consumable;
     this.x = x;
     this.y = y;
+    this.weight = weight;
   }
 
   use(player, game) {
