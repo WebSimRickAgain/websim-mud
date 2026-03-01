@@ -173,7 +173,7 @@ export class World {
         }
       } else {
         for (let x = startX; x < Math.min(this.width, startX + length); x++) {
-          if (this.roadMap[y][x] === false) {
+          if (this.roadMap[startY][x] === false) {
             this.roadMap[startY][x] = 'secondary';
           }
         }
