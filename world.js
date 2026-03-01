@@ -74,6 +74,8 @@ export class World {
   
   generateProceduralCity(zoneName) {
     const seed = this.hashCode(zoneName);
+    // Road-first generation
+    this.generateRoadNetwork(seed);
     this.generateCityTerrain(seed);
     this.generateCityLocations(seed);
     this.generateCityNPCs(seed);
@@ -96,6 +98,125 @@ export class World {
   seededRandom(seed) {
     const x = Math.sin(seed++) * 10000;
     return x - Math.floor(x);
+  }
+  
+  generateRoadNetwork(seed) {
+    // Initialize road map
+    this.roadMap = [];
+    for (let y = 0; y < this.height; y++) {
+      this.roadMap[y] = [];
+      for (let x = 0; x < this.width; x++) {
+        this.roadMap[y][x] = false;
+      }
+    }
+    
+    let rng = seed;
+    
+    // Generate 2-4 main arterial roads (highways/boulevards)
+    const numMainRoads = 2 + Math.floor(this.seededRandom(rng++) * 3);
+    
+    for (let i = 0; i < numMainRoads; i++) {
+      const isVertical = this.seededRandom(rng++) > 0.5;
+      
+      if (isVertical) {
+        // Vertical main road
+        const x = Math.floor(this.seededRandom(rng++) * (this.width - 20)) + 10;
+        const width = 1 + Math.floor(this.seededRandom(rng++) * 2); // 1-2 tiles wide
+        
+        for (let y = 0; y < this.height; y++) {
+          for (let w = 0; w < width; w++) {
+            if (x + w < this.width) {
+              this.roadMap[y][x + w] = 'main';
+            }
+          }
+        }
+      } else {
+        // Horizontal main road
+        const y = Math.floor(this.seededRandom(rng++) * (this.height - 20)) + 10;
+        const width = 1 + Math.floor(this.seededRandom(rng++) * 2);
+        
+        for (let x = 0; x < this.width; x++) {
+          for (let w = 0; w < width; w++) {
+            if (y + w < this.height) {
+              this.roadMap[y + w][x] = 'main';
+            }
+          }
+        }
+      }
+    }
+    
+    // Generate secondary roads branching from main roads
+    const numSecondaryRoads = 8 + Math.floor(this.seededRandom(rng++) * 12);
+    
+    for (let i = 0; i < numSecondaryRoads; i++) {
+      // Find a point on a main road
+      let startX, startY;
+      let attempts = 0;
+      
+      do {
+        startX = Math.floor(this.seededRandom(rng++) * this.width);
+        startY = Math.floor(this.seededRandom(rng++) * this.height);
+        attempts++;
+      } while (attempts < 50 && this.roadMap[startY][startX] !== 'main');
+      
+      if (attempts >= 50) continue;
+      
+      // Branch perpendicular to main road
+      const isVertical = this.seededRandom(rng++) > 0.5;
+      const length = 10 + Math.floor(this.seededRandom(rng++) * 30);
+      
+      if (isVertical) {
+        for (let y = startY; y < Math.min(this.height, startY + length); y++) {
+          if (this.roadMap[y][startX] === false) {
+            this.roadMap[y][startX] = 'secondary';
+          }
+        }
+      } else {
+        for (let x = startX; x < Math.min(this.width, startX + length); x++) {
+          if (this.roadMap[y][x] === false) {
+            this.roadMap[startY][x] = 'secondary';
+          }
+        }
+      }
+    }
+    
+    // Generate connector roads (grid between secondary roads)
+    const gridSpacing = 8 + Math.floor(this.seededRandom(rng++) * 7);
+    
+    for (let x = gridSpacing; x < this.width; x += gridSpacing) {
+      for (let y = 0; y < this.height; y++) {
+        if (this.roadMap[y][x] === false) {
+          this.roadMap[y][x] = 'street';
+        }
+      }
+    }
+    
+    for (let y = gridSpacing; y < this.height; y += gridSpacing) {
+      for (let x = 0; x < this.width; x++) {
+        if (this.roadMap[y][x] === false) {
+          this.roadMap[y][x] = 'street';
+        }
+      }
+    }
+    
+    // Mark intersections
+    this.intersections = [];
+    for (let y = 1; y < this.height - 1; y++) {
+      for (let x = 1; x < this.width - 1; x++) {
+        if (this.roadMap[y][x]) {
+          const neighbors = [
+            this.roadMap[y - 1][x],
+            this.roadMap[y + 1][x],
+            this.roadMap[y][x - 1],
+            this.roadMap[y][x + 1]
+          ].filter(n => n).length;
+          
+          if (neighbors >= 3) {
+            this.intersections.push({ x, y, type: this.roadMap[y][x] });
+          }
+        }
+      }
+    }
   }
 
   generateTerrain() {
@@ -162,35 +283,97 @@ export class World {
   
   generateCityTerrain(seed) {
     let rng = seed;
+    
+    // Initialize with default terrain
     for (let y = 0; y < this.height; y++) {
       this.tiles[y] = [];
       for (let x = 0; x < this.width; x++) {
-        rng++;
-        const r = this.seededRandom(rng);
-        let type = 'sidewalk';
-        
-        // Grid streets every 10 tiles
-        if (x % 10 === 0 || y % 10 === 0) {
-          type = 'street';
-        }
-        // Buildings in blocks
-        else if ((x % 10 > 2 && x % 10 < 8) && (y % 10 > 2 && y % 10 < 8)) {
-          if (r < 0.7) {
-            type = 'floor';
-          } else {
-            type = 'wall';
+        this.tiles[y][x] = { type: 'grass', char: this.getTileChar('grass'), properties: this.getTileProperties('grass') };
+      }
+    }
+    
+    // Apply roads from road network
+    for (let y = 0; y < this.height; y++) {
+      for (let x = 0; x < this.width; x++) {
+        if (this.roadMap[y][x]) {
+          const roadType = this.roadMap[y][x] === 'main' ? 'street' : 'street';
+          this.tiles[y][x] = { type: roadType, char: this.getTileChar(roadType), properties: this.getTileProperties(roadType) };
+          
+          // Sidewalks adjacent to roads
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              if (dx === 0 && dy === 0) continue;
+              const nx = x + dx;
+              const ny = y + dy;
+              if (nx >= 0 && nx < this.width && ny >= 0 && ny < this.height) {
+                if (!this.roadMap[ny][nx] && this.tiles[ny][nx].type === 'grass') {
+                  this.tiles[ny][nx] = { type: 'sidewalk', char: this.getTileChar('sidewalk'), properties: this.getTileProperties('sidewalk') };
+                }
+              }
+            }
           }
         }
-        // Parks
-        else if (r < 0.1) {
-          type = r < 0.05 ? 'tree' : 'grass';
-        }
-        // Parked cars
-        else if (r > 0.95) {
-          type = 'car';
+      }
+    }
+    
+    // Generate city blocks between roads
+    for (let y = 0; y < this.height; y++) {
+      for (let x = 0; x < this.width; x++) {
+        rng++;
+        const r = this.seededRandom(rng);
+        
+        if (this.tiles[y][x].type === 'grass') {
+          // Check distance to nearest road
+          let nearRoad = false;
+          let minDist = Infinity;
+          
+          for (let dy = -5; dy <= 5; dy++) {
+            for (let dx = -5; dx <= 5; dx++) {
+              const nx = x + dx;
+              const ny = y + dy;
+              if (nx >= 0 && nx < this.width && ny >= 0 && ny < this.height) {
+                if (this.roadMap[ny][nx]) {
+                  const dist = Math.abs(dx) + Math.abs(dy);
+                  minDist = Math.min(minDist, dist);
+                  if (dist <= 3) nearRoad = true;
+                }
+              }
+            }
+          }
+          
+          // Near roads: buildings
+          if (nearRoad && r < 0.6) {
+            this.tiles[y][x] = { type: 'floor', char: this.getTileChar('floor'), properties: this.getTileProperties('floor') };
+            
+            // Some walls
+            if (r < 0.15) {
+              this.tiles[y][x] = { type: 'wall', char: this.getTileChar('wall'), properties: this.getTileProperties('wall') };
+            }
+          }
+          // Medium distance: parks and green spaces
+          else if (minDist >= 4 && minDist <= 8) {
+            if (r < 0.3) {
+              this.tiles[y][x] = { type: 'tree', char: this.getTileChar('tree'), properties: this.getTileProperties('tree'), lastHarvested: null };
+            } else if (r < 0.5) {
+              this.tiles[y][x] = { type: 'flowers', char: this.getTileChar('flowers'), properties: this.getTileProperties('flowers'), lastHarvested: null };
+            } else if (r < 0.7) {
+              this.tiles[y][x] = { type: 'bush', char: this.getTileChar('bush'), properties: this.getTileProperties('bush'), lastHarvested: null };
+            }
+          }
+          // Far from roads: more natural areas
+          else if (minDist > 8) {
+            if (r < 0.4) {
+              this.tiles[y][x] = { type: 'tree', char: this.getTileChar('tree'), properties: this.getTileProperties('tree'), lastHarvested: null };
+            } else if (r < 0.6) {
+              this.tiles[y][x] = { type: 'bush', char: this.getTileChar('bush'), properties: this.getTileProperties('bush'), lastHarvested: null };
+            }
+          }
         }
         
-        this.tiles[y][x] = { type, char: this.getTileChar(type) };
+        // Parked cars on streets occasionally
+        if (this.tiles[y][x].type === 'sidewalk' && r > 0.92) {
+          this.tiles[y][x] = { type: 'car', char: this.getTileChar('car'), properties: this.getTileProperties('car') };
+        }
       }
     }
   }
@@ -228,6 +411,46 @@ export class World {
 
   getTileProperties(type) {
     const properties = {
+      car: {
+        name: 'Parked Vehicle',
+        description: 'A parked hover-car',
+        walkable: false,
+        seasonal: false,
+        interactive: true,
+        harvestable: false
+      },
+      wall: {
+        name: 'Wall',
+        description: 'A solid wall',
+        walkable: false,
+        seasonal: false,
+        interactive: false,
+        harvestable: false
+      },
+      floor: {
+        name: 'Building Interior',
+        description: 'Inside a building',
+        walkable: true,
+        seasonal: false,
+        interactive: false,
+        harvestable: false
+      },
+      street: {
+        name: 'Street',
+        description: 'A paved road for vehicles',
+        walkable: true,
+        seasonal: false,
+        interactive: false,
+        harvestable: false
+      },
+      sidewalk: {
+        name: 'Sidewalk',
+        description: 'Pedestrian walkway',
+        walkable: true,
+        seasonal: false,
+        interactive: false,
+        harvestable: false
+      },
       grass: {
         name: 'Grass',
         description: 'Urban grass with a faint luminescent glow at night',
@@ -344,23 +567,71 @@ export class World {
     this.locations = [];
     let rng = seed;
     const types = [
-      { name: 'Coffee Shop', desc: 'Serves artisanal brews with questionable ingredients.' },
-      { name: 'Convenience Store', desc: 'Open 24/7, stocks everything from snacks to spell components.' },
-      { name: 'Subway Station', desc: 'Trains arrive on time... mostly.' },
-      { name: 'Park', desc: 'Green space where nature and technology coexist.' },
-      { name: 'Plaza', desc: 'Public gathering space with digital art installations.' }
+      { name: 'Coffee Shop', desc: 'Serves artisanal brews with questionable ingredients.', symbol: '☕' },
+      { name: 'Convenience Store', desc: 'Open 24/7, stocks everything from snacks to spell components.', symbol: '🏪' },
+      { name: 'Tech Shop', desc: 'Electronics and magical devices for sale.', symbol: '⚡' },
+      { name: 'Restaurant', desc: 'Local cuisine with a fusion twist.', symbol: '🍜' },
+      { name: 'Park', desc: 'Green space where nature and technology coexist.', symbol: '🌳' },
+      { name: 'Plaza', desc: 'Public gathering space with digital art installations.', symbol: '🏛️' },
+      { name: 'Arcade', desc: 'VR games and classic cabinets.', symbol: '🎮' },
+      { name: 'Bookstore', desc: 'Both physical and digital literature.', symbol: '📚' },
+      { name: 'Clinic', desc: 'Medical and cyber-enhancement services.', symbol: '🏥' },
+      { name: 'Gym', desc: 'Physical and neural training available.', symbol: '💪' }
     ];
     
-    for (let i = 0; i < 8; i++) {
-      rng++;
-      const type = types[Math.floor(this.seededRandom(rng) * types.length)];
-      const x = Math.floor(this.seededRandom(rng + 1) * (this.width - 10)) + 5;
-      const y = Math.floor(this.seededRandom(rng + 2) * (this.height - 10)) + 5;
+    // Place POIs near intersections and along roads
+    const poiCount = 12 + Math.floor(this.seededRandom(rng++) * 8);
+    
+    // Prioritize intersections
+    const shuffledIntersections = [...this.intersections].sort(() => this.seededRandom(rng++) - 0.5);
+    
+    for (let i = 0; i < Math.min(poiCount, shuffledIntersections.length); i++) {
+      const intersection = shuffledIntersections[i];
+      const type = types[Math.floor(this.seededRandom(rng++) * types.length)];
+      
+      // Place POI near intersection (offset by 2-4 tiles)
+      const offsetX = (Math.floor(this.seededRandom(rng++) * 5) + 2) * (this.seededRandom(rng++) > 0.5 ? 1 : -1);
+      const offsetY = (Math.floor(this.seededRandom(rng++) * 5) + 2) * (this.seededRandom(rng++) > 0.5 ? 1 : -1);
+      
+      const x = Math.max(2, Math.min(this.width - 3, intersection.x + offsetX));
+      const y = Math.max(2, Math.min(this.height - 3, intersection.y + offsetY));
+      
       this.locations.push({
         x, y,
-        name: `${type.name} #${i}`,
-        description: type.desc
+        name: `${type.name}`,
+        description: type.desc,
+        symbol: type.symbol
       });
+    }
+    
+    // Add some POIs along main roads
+    for (let i = this.locations.length; i < poiCount; i++) {
+      rng++;
+      const type = types[Math.floor(this.seededRandom(rng) * types.length)];
+      
+      // Find a random road tile
+      let x, y, attempts = 0;
+      do {
+        x = Math.floor(this.seededRandom(rng++) * this.width);
+        y = Math.floor(this.seededRandom(rng++) * this.height);
+        attempts++;
+      } while (attempts < 100 && (!this.roadMap[y] || !this.roadMap[y][x]));
+      
+      if (attempts < 100) {
+        // Offset from road
+        const offsetX = (Math.floor(this.seededRandom(rng++) * 4) + 2) * (this.seededRandom(rng++) > 0.5 ? 1 : -1);
+        const offsetY = (Math.floor(this.seededRandom(rng++) * 4) + 2) * (this.seededRandom(rng++) > 0.5 ? 1 : -1);
+        
+        x = Math.max(2, Math.min(this.width - 3, x + offsetX));
+        y = Math.max(2, Math.min(this.height - 3, y + offsetY));
+        
+        this.locations.push({
+          x, y,
+          name: `${type.name}`,
+          description: type.desc,
+          symbol: type.symbol
+        });
+      }
     }
   }
 
