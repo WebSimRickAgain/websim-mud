@@ -8,16 +8,19 @@ export class Item {
   }
 
   use(player, game) {
-    if (this.name.includes('Potion')) {
+    if (this.name.includes('Nano-Heal')) {
       player.heal(20);
-      return 'You drink the potion and feel refreshed. (+20 HP)';
-    } else if (this.name.includes('Bread')) {
+      return 'Nanobots repair your injuries. (+20 HP)';
+    } else if (this.name.includes('Energy') || this.name.includes('Pastry')) {
       player.heal(10);
-      return 'You eat the bread. (+10 HP)';
-    } else if (this.name.includes('Sword')) {
-      return 'You brandish your sword menacingly.';
-    } else if (this.name.includes('Amulet')) {
-      return 'The amulet glows warmly in your hand.';
+      return 'You consume it and feel energized. (+10 HP)';
+    } else if (this.name.includes('Cutter') || this.name.includes('Multitool')) {
+      return 'A useful tool. It hums with power.';
+    } else if (this.name.includes('Pendant') || this.name.includes('Amulet')) {
+      return 'The pendant pulses with strange energy in your hand.';
+    } else if (this.name.includes('Espresso')) {
+      player.heal(5);
+      return 'The caffeine hits instantly! (+5 HP, +Speed... for now)';
     }
     return `You use the ${this.name}.`;
   }

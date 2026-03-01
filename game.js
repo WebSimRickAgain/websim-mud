@@ -143,6 +143,19 @@ class Game {
       y: this.player.y + dir.y
     };
 
+    // Check for zone transition
+    const transition = this.world.checkZoneTransition(newPos.x, newPos.y);
+    if (transition) {
+      this.addMessage(`Traveling ${transition.name}...`, 'system');
+      this.world.saveZone(this.world.currentZone);
+      this.world.initZone(transition.targetZone);
+      this.player.x = transition.targetX;
+      this.player.y = transition.targetY;
+      this.addMessage(`You arrive in a new district.`, 'system');
+      this.look();
+      return;
+    }
+
     if (this.world.canMoveTo(newPos.x, newPos.y)) {
       this.player.x = newPos.x;
       this.player.y = newPos.y;
@@ -158,8 +171,13 @@ class Game {
       const tile = this.world.getTile(this.player.x, this.player.y);
       const location = this.world.getLocation(this.player.x, this.player.y);
       
-      this.addMessage(`${location.name}`, 'system');
+      this.addMessage(`${location.name} [${this.world.currentZone.replace(/_/g, ' ')}]`, 'system');
       this.addMessage(location.description);
+      
+      const transition = this.world.checkZoneTransition(this.player.x, this.player.y);
+      if (transition) {
+        this.addMessage(`Exit ${transition.name}`, 'system');
+      }
       
       const items = this.world.getItemsAt(this.player.x, this.player.y);
       if (items.length > 0) {

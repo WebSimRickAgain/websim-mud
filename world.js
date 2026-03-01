@@ -12,9 +12,56 @@ export class World {
     this.containers = [];
     this.doors = [];
     this.interactiveObjects = [];
+    this.currentZone = 'enchanted_beginnings';
+    this.zones = new Map();
+    this.zoneTransitions = [];
   }
 
   init() {
+    this.initZone('enchanted_beginnings');
+  }
+  
+  initZone(zoneName) {
+    this.currentZone = zoneName;
+    
+    if (this.zones.has(zoneName)) {
+      this.loadZone(zoneName);
+    } else {
+      if (zoneName === 'enchanted_beginnings') {
+        this.generateEnchantedBeginnings();
+      } else {
+        this.generateProceduralCity(zoneName);
+      }
+      this.saveZone(zoneName);
+    }
+  }
+  
+  saveZone(zoneName) {
+    this.zones.set(zoneName, {
+      tiles: JSON.parse(JSON.stringify(this.tiles)),
+      locations: [...this.locations],
+      npcs: [...this.npcs],
+      items: [...this.items],
+      containers: [...this.containers],
+      doors: [...this.doors],
+      interactiveObjects: [...this.interactiveObjects],
+      transitions: [...this.zoneTransitions]
+    });
+  }
+  
+  loadZone(zoneName) {
+    const zone = this.zones.get(zoneName);
+    this.tiles = JSON.parse(JSON.stringify(zone.tiles));
+    this.locations = [...zone.locations];
+    this.npcs = [...zone.npcs];
+    this.items = [...zone.items];
+    this.containers = [...zone.containers];
+    this.doors = [...zone.doors];
+    this.interactiveObjects = [...zone.interactiveObjects];
+    this.zoneTransitions = [...zone.transitions];
+  }
+  
+  generateEnchantedBeginnings() {
     this.generateTerrain();
     this.defineLocations();
     this.populateNPCs();
@@ -22,33 +69,99 @@ export class World {
     this.populateContainers();
     this.populateDoors();
     this.populateInteractiveObjects();
+    this.addZoneTransitions();
+  }
+  
+  generateProceduralCity(zoneName) {
+    const seed = this.hashCode(zoneName);
+    this.generateCityTerrain(seed);
+    this.generateCityLocations(seed);
+    this.generateCityNPCs(seed);
+    this.generateCityItems(seed);
+    this.generateCityContainers(seed);
+    this.generateCityDoors(seed);
+    this.generateCityObjects(seed);
+    this.addZoneTransitions();
+  }
+  
+  hashCode(str) {
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+      hash = ((hash << 5) - hash) + str.charCodeAt(i);
+      hash = hash & hash;
+    }
+    return Math.abs(hash);
+  }
+  
+  seededRandom(seed) {
+    const x = Math.sin(seed++) * 10000;
+    return x - Math.floor(x);
   }
 
   generateTerrain() {
     for (let y = 0; y < this.height; y++) {
       this.tiles[y] = [];
       for (let x = 0; x < this.width; x++) {
-        let type = 'grass';
+        let type = 'sidewalk';
         
-        // Town square area
+        // Central plaza
         if (x >= 35 && x <= 45 && y >= 25 && y <= 35) {
-          type = 'stone';
+          type = 'plaza';
         }
-        // Road
+        // Main streets
         else if (y === 30 || x === 40) {
-          type = 'road';
+          type = 'street';
         }
-        // Forest
+        // Park area
         else if (x < 20 || x > 60 || y < 10 || y > 50) {
           type = Math.random() < 0.4 ? 'tree' : 'grass';
         }
-        // River
+        // Canal
         else if (x >= 25 && x <= 28 && y > 10 && y < 50) {
           type = 'water';
         }
         // Buildings
         else if (this.isBuilding(x, y)) {
           type = 'floor';
+        }
+        // Occasional parked cars
+        else if (Math.random() < 0.02) {
+          type = 'car';
+        }
+        
+        this.tiles[y][x] = { type, char: this.getTileChar(type) };
+      }
+    }
+  }
+  
+  generateCityTerrain(seed) {
+    let rng = seed;
+    for (let y = 0; y < this.height; y++) {
+      this.tiles[y] = [];
+      for (let x = 0; x < this.width; x++) {
+        rng++;
+        const r = this.seededRandom(rng);
+        let type = 'sidewalk';
+        
+        // Grid streets every 10 tiles
+        if (x % 10 === 0 || y % 10 === 0) {
+          type = 'street';
+        }
+        // Buildings in blocks
+        else if ((x % 10 > 2 && x % 10 < 8) && (y % 10 > 2 && y % 10 < 8)) {
+          if (r < 0.7) {
+            type = 'floor';
+          } else {
+            type = 'wall';
+          }
+        }
+        // Parks
+        else if (r < 0.1) {
+          type = r < 0.05 ? 'tree' : 'grass';
+        }
+        // Parked cars
+        else if (r > 0.95) {
+          type = 'car';
         }
         
         this.tiles[y][x] = { type, char: this.getTileChar(type) };
@@ -57,11 +170,11 @@ export class World {
   }
 
   isBuilding(x, y) {
-    // Tavern
+    // Coffee shop
     if (x >= 42 && x <= 48 && y >= 27 && y <= 32) return true;
-    // Shop
+    // Tech store
     if (x >= 36 && x <= 41 && y >= 27 && y <= 30) return true;
-    // Temple
+    // Mystical library
     if (x >= 42 && x <= 48 && y >= 20 && y <= 25) return true;
     return false;
   }
@@ -69,25 +182,51 @@ export class World {
   getTileChar(type) {
     const chars = {
       grass: '.',
-      stone: '▒',
-      road: '░',
+      plaza: '▒',
+      street: '═',
+      sidewalk: '░',
       tree: '♣',
       water: '≈',
       floor: '·',
-      wall: '█'
+      wall: '█',
+      car: '■'
     };
     return chars[type] || ' ';
   }
 
   defineLocations() {
     this.locations = [
-      { x: 40, y: 30, name: 'Town Square', description: 'A bustling town square with cobblestone paths.' },
-      { x: 45, y: 29, name: 'The Prancing Pony Tavern', description: 'A warm tavern filled with the smell of ale and roasted meat.' },
-      { x: 38, y: 28, name: 'General Store', description: 'A shop stocked with various goods and supplies.' },
-      { x: 45, y: 22, name: 'Temple of Light', description: 'A serene temple with high vaulted ceilings.' },
-      { x: 15, y: 15, name: 'Western Forest', description: 'Dense trees block out much of the sunlight.' },
-      { x: 27, y: 30, name: 'River Crossing', description: 'Clear water flows swiftly over smooth stones.' }
+      { x: 40, y: 30, name: 'Central Plaza', description: 'A modern plaza with holographic advertisements flickering above.' },
+      { x: 45, y: 29, name: 'Quantum Grounds Café', description: 'A trendy coffee shop where drinks sometimes defy physics.' },
+      { x: 38, y: 28, name: 'TechnoMart', description: 'An electronics store selling both mundane and enchanted devices.' },
+      { x: 45, y: 22, name: 'The Archive of Forgotten Things', description: 'A library where books whisper secrets to those who listen.' },
+      { x: 15, y: 15, name: 'Memorial Park', description: 'Ancient trees somehow thriving in the urban landscape.' },
+      { x: 27, y: 30, name: 'Canal Walk', description: 'Water flows through a restored historical waterway.' }
     ];
+  }
+  
+  generateCityLocations(seed) {
+    this.locations = [];
+    let rng = seed;
+    const types = [
+      { name: 'Coffee Shop', desc: 'Serves artisanal brews with questionable ingredients.' },
+      { name: 'Convenience Store', desc: 'Open 24/7, stocks everything from snacks to spell components.' },
+      { name: 'Subway Station', desc: 'Trains arrive on time... mostly.' },
+      { name: 'Park', desc: 'Green space where nature and technology coexist.' },
+      { name: 'Plaza', desc: 'Public gathering space with digital art installations.' }
+    ];
+    
+    for (let i = 0; i < 8; i++) {
+      rng++;
+      const type = types[Math.floor(this.seededRandom(rng) * types.length)];
+      const x = Math.floor(this.seededRandom(rng + 1) * (this.width - 10)) + 5;
+      const y = Math.floor(this.seededRandom(rng + 2) * (this.height - 10)) + 5;
+      this.locations.push({
+        x, y,
+        name: `${type.name} #${i}`,
+        description: type.desc
+      });
+    }
   }
 
   getLocation(x, y) {
@@ -99,113 +238,239 @@ export class World {
     
     const tile = this.getTile(x, y);
     if (tile.type === 'tree') {
-      return { name: 'Forest', description: 'Tall trees surround you.' };
+      return { name: 'Park', description: 'Trees provide shade in the urban landscape.' };
     } else if (tile.type === 'water') {
-      return { name: 'River', description: 'Water flows here.' };
+      return { name: 'Canal', description: 'Water flows through the city.' };
+    } else if (tile.type === 'street') {
+      return { name: 'Street', description: 'Cars occasionally pass by.' };
     }
-    return { name: 'Wilderness', description: 'Open countryside.' };
+    return { name: 'City Streets', description: 'Urban sprawl in all directions.' };
+  }
+  
+  checkZoneTransition(x, y) {
+    return this.zoneTransitions.find(t => t.x === x && t.y === y);
   }
 
   populateNPCs() {
     this.npcs = [
-      new NPC('Innkeeper Tom', 45, 29, 'A jovial man with a red face', {
-        morning: 'preparing breakfast',
-        afternoon: 'serving customers',
-        evening: 'cleaning tables',
-        night: 'sleeping in the back room'
+      new NPC('Barista Luna', 45, 29, 'A purple-haired barista with glowing tattoos', {
+        morning: 'brewing impossible coffee',
+        afternoon: 'serving enchanted lattes',
+        evening: 'experimenting with new recipes',
+        night: 'closing up shop'
       }),
-      new NPC('Merchant Sarah', 38, 28, 'A shrewd trader with keen eyes', {
-        morning: 'opening the shop',
-        afternoon: 'organizing inventory',
-        evening: 'counting coins',
-        night: 'gone home'
+      new NPC('Tech Vendor Kay', 38, 28, 'A cyborg with augmented reality glasses', {
+        morning: 'restocking shelves',
+        afternoon: 'helping customers',
+        evening: 'updating inventory database',
+        night: 'charging their implants at home'
       }),
-      new NPC('Priest Aldric', 45, 22, 'An elderly cleric in white robes', {
-        morning: 'conducting morning prayers',
-        afternoon: 'tending to visitors',
-        evening: 'evening meditation',
-        night: 'sleeping in the temple'
+      new NPC('Librarian Sage', 45, 22, 'An androgynous figure who seems ageless', {
+        morning: 'cataloging new arrivals',
+        afternoon: 'assisting researchers',
+        evening: 'reading ancient texts',
+        night: 'communing with the books'
       }),
-      new NPC('Guard Marcus', 40, 30, 'A stern-looking town guard', {
-        morning: 'patrolling the square',
-        afternoon: 'watching for trouble',
-        evening: 'lighting street lamps',
-        night: 'making night rounds'
+      new NPC('Officer Chen', 40, 30, 'A police officer with a neural interface visor', {
+        morning: 'starting patrol',
+        afternoon: 'monitoring the plaza',
+        evening: 'filing reports',
+        night: 'investigating disturbances'
       }),
-      new NPC('Wandering Bard', 42, 31, 'A cheerful musician with a lute', {
-        morning: 'practicing songs',
-        afternoon: 'performing in the square',
-        evening: 'entertaining at the tavern',
-        night: 'resting at the inn'
+      new NPC('Street Musician Kai', 42, 31, 'A performer with a holographic guitar', {
+        morning: 'tuning instruments',
+        afternoon: 'busking in the plaza',
+        evening: 'jamming with passersby',
+        night: 'packing up'
       })
     ];
 
-    // Add some forest bandits
+    // Add some rogue AI drones
     for (let i = 0; i < 3; i++) {
       const x = Math.floor(Math.random() * 15) + 5;
       const y = Math.floor(Math.random() * 15) + 5;
-      const bandit = new NPC('Bandit', x, y, 'A dangerous-looking outlaw', {
-        morning: 'lurking',
-        afternoon: 'searching for victims',
-        evening: 'counting stolen goods',
-        night: 'sleeping under trees'
+      const drone = new NPC('Rogue Drone', x, y, 'A malfunctioning delivery drone with hostile intent', {
+        morning: 'scanning for targets',
+        afternoon: 'patrolling aggressively',
+        evening: 'low power mode',
+        night: 'charging in shadows'
       });
-      bandit.hostile = true;
-      bandit.addItem(new Item('Rusty Dagger', 'A worn blade', false));
-      this.npcs.push(bandit);
+      drone.hostile = true;
+      drone.addItem(new Item('Damaged Circuit Board', 'Sparks occasionally', false));
+      this.npcs.push(drone);
+    }
+  }
+  
+  generateCityNPCs(seed) {
+    this.npcs = [];
+    let rng = seed;
+    const names = ['Alex', 'Jordan', 'Sam', 'Riley', 'Casey', 'Morgan', 'Quinn', 'Taylor'];
+    const jobs = [
+      { title: 'Barista', desc: 'Serves coffee with mysterious properties' },
+      { title: 'Vendor', desc: 'Sells tech and trinkets' },
+      { title: 'Office Worker', desc: 'Always seems busy on their phone' },
+      { title: 'Street Artist', desc: 'Creates AR graffiti' }
+    ];
+    
+    for (let i = 0; i < 5; i++) {
+      rng++;
+      const name = names[Math.floor(this.seededRandom(rng) * names.length)];
+      const job = jobs[Math.floor(this.seededRandom(rng + 1) * jobs.length)];
+      const x = Math.floor(this.seededRandom(rng + 2) * (this.width - 10)) + 5;
+      const y = Math.floor(this.seededRandom(rng + 3) * (this.height - 10)) + 5;
+      
+      this.npcs.push(new NPC(`${job.title} ${name}`, x, y, job.desc, {
+        morning: 'starting the day',
+        afternoon: 'working',
+        evening: 'wrapping up',
+        night: 'heading home'
+      }));
     }
   }
 
   populateItems() {
     this.items = [
-      new Item('Bread', 'Fresh baked bread', true, 45, 29),
-      new Item('Gold Coin', 'Shiny currency', false, 40, 30),
+      new Item('Energy Bar', 'Nutritious and slightly radioactive', true, 45, 29),
+      new Item('Credit Chip', 'Digital currency card', false, 40, 30),
     ];
+  }
+  
+  generateCityItems(seed) {
+    this.items = [];
+    let rng = seed;
+    const items = [
+      { name: 'Smartphone', desc: 'Cracked screen but still works', consumable: false },
+      { name: 'Energy Drink', desc: 'Contains unknown stimulants', consumable: true },
+      { name: 'Credit Chip', desc: 'Someone dropped this', consumable: false }
+    ];
+    
+    for (let i = 0; i < 3; i++) {
+      rng++;
+      const item = items[Math.floor(this.seededRandom(rng) * items.length)];
+      const x = Math.floor(this.seededRandom(rng + 1) * this.width);
+      const y = Math.floor(this.seededRandom(rng + 2) * this.height);
+      this.items.push(new Item(item.name, item.desc, item.consumable, x, y));
+    }
   }
   
   populateContainers() {
     this.containers = [
-      { x: 38, y: 28, type: 'chest', name: 'Merchant\'s Chest', locked: false, opened: false, contents: [
-        new Item('Health Potion', 'Restores 20 health', true),
-        new Item('Iron Sword', 'A sturdy weapon', false),
-        new Item('Gold Coin', 'Shiny currency', false)
+      { x: 38, y: 28, type: 'chest', name: 'Storage Locker', locked: false, opened: false, contents: [
+        new Item('Nano-Heal Kit', 'Restores 20 health with nanobots', true),
+        new Item('Plasma Cutter', 'Useful tool or weapon', false),
+        new Item('Credit Chip', 'Worth 50 credits', false)
       ]},
-      { x: 45, y: 29, type: 'barrel', name: 'Ale Barrel', locked: false, opened: false, contents: [
-        new Item('Ale', 'Strong brew', true),
-        new Item('Bread', 'Stale bread', true)
+      { x: 45, y: 29, type: 'barrel', name: 'Coffee Bean Container', locked: false, opened: false, contents: [
+        new Item('Espresso Shot', 'Triple strength', true),
+        new Item('Pastry', 'Slightly stale', true)
       ]},
-      { x: 45, y: 22, type: 'chest', name: 'Offering Box', locked: false, opened: false, contents: [
-        new Item('Mysterious Amulet', 'Glows faintly', false),
-        new Item('Gold Coin', 'Shiny currency', false),
-        new Item('Gold Coin', 'Shiny currency', false)
+      { x: 45, y: 22, type: 'chest', name: 'Donation Box', locked: false, opened: false, contents: [
+        new Item('Strange Pendant', 'Hums with energy', false),
+        new Item('Credit Chip', 'Worth 30 credits', false),
+        new Item('Old Book', 'Written in code', false)
       ]},
-      { x: 15, y: 15, type: 'chest', name: 'Hidden Cache', locked: false, opened: false, contents: [
-        new Item('Rusty Dagger', 'Worn blade', false),
-        new Item('Health Potion', 'Restores 20 health', true),
-        new Item('Lockpick', 'Useful tool', false)
+      { x: 15, y: 15, type: 'chest', name: 'Hidden Stash', locked: false, opened: false, contents: [
+        new Item('Multitool', 'Swiss army knife 2.0', false),
+        new Item('Nano-Heal Kit', 'Emergency medical', true),
+        new Item('Skeleton Key Card', 'Universal access', false)
       ]},
-      { x: 42, y: 31, type: 'crate', name: 'Supply Crate', locked: false, opened: false, contents: [
-        new Item('Rope', 'Sturdy rope', false),
-        new Item('Torch', 'Provides light', false)
+      { x: 42, y: 31, type: 'crate', name: 'Delivery Box', locked: false, opened: false, contents: [
+        new Item('Smart Rope', 'Self-coiling', false),
+        new Item('LED Flashlight', 'Never needs batteries', false)
       ]}
     ];
   }
   
+  generateCityContainers(seed) {
+    this.containers = [];
+    let rng = seed;
+    const types = [
+      { type: 'chest', name: 'Storage Unit' },
+      { type: 'crate', name: 'Supply Box' },
+      { type: 'barrel', name: 'Trash Can' }
+    ];
+    
+    for (let i = 0; i < 4; i++) {
+      rng++;
+      const container = types[Math.floor(this.seededRandom(rng) * types.length)];
+      const x = Math.floor(this.seededRandom(rng + 1) * this.width);
+      const y = Math.floor(this.seededRandom(rng + 2) * this.height);
+      
+      this.containers.push({
+        x, y,
+        type: container.type,
+        name: container.name,
+        locked: false,
+        opened: false,
+        contents: [
+          new Item('Random Item', 'Something useful', false)
+        ]
+      });
+    }
+  }
+  
   populateDoors() {
     this.doors = [
-      { x: 42, y: 27, dir: 'south', open: false, name: 'Tavern Door' },
-      { x: 36, y: 27, dir: 'south', open: false, name: 'Shop Door' },
-      { x: 42, y: 20, dir: 'south', open: false, name: 'Temple Door' }
+      { x: 42, y: 27, dir: 'south', open: false, name: 'Café Entrance' },
+      { x: 36, y: 27, dir: 'south', open: false, name: 'Store Door' },
+      { x: 42, y: 20, dir: 'south', open: false, name: 'Library Door' }
     ];
+  }
+  
+  generateCityDoors(seed) {
+    this.doors = [];
+    let rng = seed;
+    for (let i = 0; i < 5; i++) {
+      rng++;
+      const x = Math.floor(this.seededRandom(rng) * this.width);
+      const y = Math.floor(this.seededRandom(rng + 1) * this.height);
+      this.doors.push({
+        x, y,
+        dir: 'south',
+        open: false,
+        name: 'Building Entrance'
+      });
+    }
   }
   
   populateInteractiveObjects() {
     this.interactiveObjects = [
-      { x: 40, y: 29, type: 'sign', name: 'Town Sign', text: 'Welcome to Millhaven - Population 47' },
-      { x: 44, y: 30, type: 'sign', name: 'Tavern Sign', text: 'The Prancing Pony - Food & Lodging' },
-      { x: 37, y: 29, type: 'sign', name: 'Shop Sign', text: 'General Store - All Your Needs' },
-      { x: 27, y: 30, type: 'sign', name: 'River Sign', text: 'Caution: Swift Current' },
-      { x: 41, y: 31, type: 'bench', name: 'Wooden Bench', text: 'A comfortable place to rest.' }
+      { x: 40, y: 29, type: 'sign', name: 'District Sign', text: 'Enchanted Beginnings - Where Magic Meets Modernity' },
+      { x: 44, y: 30, type: 'sign', name: 'Café Sign', text: 'Quantum Grounds - Coffee Beyond Physics' },
+      { x: 37, y: 29, type: 'sign', name: 'Store Sign', text: 'TechnoMart - Tech & Magic Supplies' },
+      { x: 27, y: 30, type: 'sign', name: 'Canal Sign', text: 'Caution: Water contains trace arcane particles' },
+      { x: 41, y: 31, type: 'bench', name: 'Smart Bench', text: 'A bench that adjusts to your comfort level.' }
+    ];
+  }
+  
+  generateCityObjects(seed) {
+    this.interactiveObjects = [];
+    let rng = seed;
+    const objects = [
+      { type: 'sign', name: 'Street Sign', text: 'You are here... probably.' },
+      { type: 'bench', name: 'Park Bench', text: 'Take a rest.' }
+    ];
+    
+    for (let i = 0; i < 6; i++) {
+      rng++;
+      const obj = objects[Math.floor(this.seededRandom(rng) * objects.length)];
+      const x = Math.floor(this.seededRandom(rng + 1) * this.width);
+      const y = Math.floor(this.seededRandom(rng + 2) * this.height);
+      this.interactiveObjects.push({
+        x, y,
+        type: obj.type,
+        name: obj.name,
+        text: obj.text
+      });
+    }
+  }
+  
+  addZoneTransitions() {
+    this.zoneTransitions = [
+      { x: 0, y: 30, direction: 'west', targetZone: 'west_district', targetX: 78, targetY: 30, name: 'to West District' },
+      { x: 79, y: 30, direction: 'east', targetZone: 'east_district', targetX: 1, targetY: 30, name: 'to East District' },
+      { x: 40, y: 0, direction: 'north', targetZone: 'north_quarter', targetX: 40, targetY: 58, name: 'to North Quarter' },
+      { x: 40, y: 59, direction: 'south', targetZone: 'south_end', targetX: 40, targetY: 1, name: 'to South End' }
     ];
   }
 
