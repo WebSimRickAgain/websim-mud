@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>MUD</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Space Mono', monospace;
+      background: #000;
+      color: #0f0;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    #game-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 8px;
+      overflow: hidden;
+    }
+    #world-view {
+      font-size: 10px;
+      line-height: 1.1;
+      white-space: pre;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    #info-bar {
+      font-size: 11px;
+      padding: 4px 0;
+      border-top: 1px solid #0f0;
+      border-bottom: 1px solid #0f0;
+      margin: 4px 0;
+      flex-shrink: 0;
+    }
+    #message-log {
+      flex: 1;
+      overflow-y: auto;
+      font-size: 11px;
+      line-height: 1.3;
+      margin: 4px 0;
+      min-height: 0;
+    }
+    .msg { margin: 2px 0; }
+    .msg-system { color: #ff0; }
+    .msg-combat { color: #f00; }
+    .msg-interaction { color: #0ff; }
+    #controls {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 4px;
+      background: #111;
+      border-top: 1px solid #0f0;
+      flex-shrink: 0;
+    }
+    button {
+      background: #000;
+      color: #0f0;
+      border: 1px solid #0f0;
+      padding: 12px;
+      font-family: 'Space Mono', monospace;
+      font-size: 14px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button:active {
+      background: #0f0;
+      color: #000;
+    }
+    #input-container {
+      display: flex;
+      gap: 4px;
+      padding: 4px;
+      background: #111;
+      flex-shrink: 0;
+    }
+    #command-input {
+      flex: 1;
+      background: #000;
+      color: #0f0;
+      border: 1px solid #0f0;
+      padding: 8px;
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+    }
+    #command-input:focus {
+      outline: none;
+      border-color: #0ff;
+    }
+    @media (min-width: 768px) {
+      #world-view { font-size: 14px; }
+      #info-bar, #message-log { font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <div id="world-view"></div>
+    <div id="info-bar"></div>
+    <div id="message-log"></div>
+    <div id="controls">
+      <button data-action="wait">Wait</button>
+      <button data-action="up">▲</button>
+      <button data-action="look">Look</button>
+      <button data-action="left">◄</button>
+      <button data-action="down">▼</button>
+      <button data-action="right">►</button>
+      <button data-action="inventory">Inv</button>
+      <button data-action="interact">Use</button>
+      <button data-action="help">Help</button>
+    </div>
+    <div id="input-container">
+      <input type="text" id="command-input" placeholder="Type command...">
+      <button id="send-btn">Send</button>
+    </div>
+  </div>
+  <script type="module" src="game.js"></script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>
