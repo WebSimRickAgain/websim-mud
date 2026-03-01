@@ -104,32 +104,58 @@ export class World {
       for (let x = 0; x < this.width; x++) {
         let type = 'sidewalk';
         
-        // Central plaza
+        // Central plaza with fountain
         if (x >= 35 && x <= 45 && y >= 25 && y <= 35) {
-          type = 'plaza';
+          if (x === 40 && y === 30) {
+            type = 'fountain';
+          } else {
+            type = 'plaza';
+          }
         }
         // Main streets
         else if (y === 30 || x === 40) {
           type = 'street';
         }
-        // Park area
+        // Park area with varied vegetation
         else if (x < 20 || x > 60 || y < 10 || y > 50) {
-          type = Math.random() < 0.4 ? 'tree' : 'grass';
+          const rand = Math.random();
+          if (rand < 0.3) {
+            type = 'tree';
+          } else if (rand < 0.5) {
+            type = 'bush';
+          } else if (rand < 0.6) {
+            type = 'flowers';
+          } else {
+            type = 'grass';
+          }
         }
         // Canal
         else if (x >= 25 && x <= 28 && y > 10 && y < 50) {
           type = 'water';
+          // Moss near water
+          if ((x === 24 || x === 29) && Math.random() < 0.3) {
+            type = 'moss';
+          }
         }
-        // Buildings
+        // Buildings with occasional vines
         else if (this.isBuilding(x, y)) {
-          type = 'floor';
+          if (Math.random() < 0.05) {
+            type = 'vine';
+          } else {
+            type = 'floor';
+          }
         }
         // Occasional parked cars
         else if (Math.random() < 0.02) {
           type = 'car';
         }
         
-        this.tiles[y][x] = { type, char: this.getTileChar(type) };
+        this.tiles[y][x] = { 
+          type, 
+          char: this.getTileChar(type),
+          properties: this.getTileProperties(type),
+          lastHarvested: null
+        };
       }
     }
   }
@@ -189,9 +215,118 @@ export class World {
       water: '≈',
       floor: '·',
       wall: '█',
-      car: '■'
+      car: '■',
+      flowers: '*',
+      bush: '♠',
+      fountain: 'Φ',
+      bench: '▬',
+      moss: ',',
+      vine: '§'
     };
     return chars[type] || ' ';
+  }
+
+  getTileProperties(type) {
+    const properties = {
+      grass: {
+        name: 'Grass',
+        description: 'Urban grass with a faint luminescent glow at night',
+        walkable: true,
+        seasonal: true,
+        interactive: true,
+        harvestable: false
+      },
+      tree: {
+        name: 'Bio-Enhanced Tree',
+        description: 'Genetically modified tree that purifies air and generates subtle electricity',
+        walkable: false,
+        seasonal: true,
+        interactive: true,
+        harvestable: true,
+        seasons: {
+          winter: { char: '♧', drops: ['Frost-Touched Twig', 'Bio-Resin'] },
+          spring: { char: '♣', drops: ['Quantum Leaf', 'Spring Blossom'] },
+          summer: { char: '♣', drops: ['Energy Fruit', 'Charged Acorn'] },
+          autumn: { char: '♧', drops: ['Golden Leaf', 'Bio-Seed'] }
+        }
+      },
+      flowers: {
+        name: 'Neon Flora',
+        description: 'Flowers that glow with bioluminescent colors',
+        walkable: true,
+        seasonal: true,
+        interactive: true,
+        harvestable: true,
+        seasons: {
+          winter: { char: '.', drops: [] },
+          spring: { char: '*', drops: ['Neon Petal', 'Glow Pollen'] },
+          summer: { char: '*', drops: ['Neon Petal', 'Essence Drop'] },
+          autumn: { char: '*', drops: ['Dried Petal'] }
+        }
+      },
+      bush: {
+        name: 'Smart Shrubbery',
+        description: 'Bushes that respond to touch with gentle rustling',
+        walkable: false,
+        seasonal: true,
+        interactive: true,
+        harvestable: true,
+        seasons: {
+          winter: { char: '♤', drops: ['Winter Berry'] },
+          spring: { char: '♠', drops: ['Fresh Berry', 'Green Sprig'] },
+          summer: { char: '♠', drops: ['Ripe Berry', 'Herb Bundle'] },
+          autumn: { char: '♤', drops: ['Preserved Berry'] }
+        }
+      },
+      water: {
+        name: 'Nano-Filtered Canal',
+        description: 'Water containing microscopic cleaning bots and trace magical particles',
+        walkable: false,
+        seasonal: false,
+        interactive: true,
+        harvestable: true
+      },
+      fountain: {
+        name: 'Memory Fountain',
+        description: 'A fountain that replays holographic memories of past visitors',
+        walkable: false,
+        seasonal: false,
+        interactive: true,
+        harvestable: false
+      },
+      plaza: {
+        name: 'Smart Plaza',
+        description: 'Tiles that adjust temperature based on weather',
+        walkable: true,
+        seasonal: false,
+        interactive: true,
+        harvestable: false
+      },
+      moss: {
+        name: 'Data Moss',
+        description: 'Moss that grows on surfaces and stores ambient data',
+        walkable: true,
+        seasonal: true,
+        interactive: true,
+        harvestable: true
+      },
+      vine: {
+        name: 'Neural Vine',
+        description: 'Creeping vines that form networks and share nutrients',
+        walkable: true,
+        seasonal: true,
+        interactive: true,
+        harvestable: true
+      }
+    };
+    return properties[type] || {
+      name: type,
+      description: 'An unremarkable surface',
+      walkable: true,
+      seasonal: false,
+      interactive: false,
+      harvestable: false
+    };
   }
 
   defineLocations() {
@@ -510,9 +645,92 @@ export class World {
 
   getTile(x, y) {
     if (x < 0 || x >= this.width || y < 0 || y >= this.height) {
-      return { type: 'void', char: ' ' };
+      return { type: 'void', char: ' ', properties: this.getTileProperties('void') };
     }
     return this.tiles[y][x];
+  }
+
+  getSeasonalTileChar(tile, season) {
+    if (!tile.properties.seasonal) return tile.char;
+    if (tile.properties.seasons && tile.properties.seasons[season]) {
+      return tile.properties.seasons[season].char;
+    }
+    return tile.char;
+  }
+
+  harvestTile(x, y, season) {
+    const tile = this.getTile(x, y);
+    if (!tile.properties.harvestable) {
+      return { success: false, message: `You can't harvest the ${tile.properties.name}.` };
+    }
+
+    const now = Date.now();
+    if (tile.lastHarvested && (now - tile.lastHarvested) < 300000) { // 5 minutes
+      return { success: false, message: `The ${tile.properties.name} needs time to regenerate.` };
+    }
+
+    let drops = [];
+    if (tile.type === 'tree' && tile.properties.seasons && tile.properties.seasons[season]) {
+      drops = tile.properties.seasons[season].drops || [];
+    } else if (tile.type === 'flowers' && tile.properties.seasons && tile.properties.seasons[season]) {
+      drops = tile.properties.seasons[season].drops || [];
+    } else if (tile.type === 'bush' && tile.properties.seasons && tile.properties.seasons[season]) {
+      drops = tile.properties.seasons[season].drops || [];
+    } else if (tile.type === 'water') {
+      drops = ['Nano-Bot Sample', 'Canal Water'];
+    } else if (tile.type === 'moss') {
+      drops = ['Data Fragment', 'Moss Sample'];
+    } else if (tile.type === 'vine') {
+      drops = ['Neural Fiber', 'Vine Cutting'];
+    }
+
+    if (drops.length === 0) {
+      return { success: false, message: `Nothing to harvest from the ${tile.properties.name} right now.` };
+    }
+
+    tile.lastHarvested = now;
+    const selectedDrop = drops[Math.floor(Math.random() * drops.length)];
+    
+    return {
+      success: true,
+      message: `You harvest ${selectedDrop} from the ${tile.properties.name}.`,
+      item: selectedDrop
+    };
+  }
+
+  examineTile(x, y, timeSystem) {
+    const tile = this.getTile(x, y);
+    const season = timeSystem.getSeason();
+    let description = tile.properties.description;
+
+    // Add contextual details
+    if (tile.properties.seasonal && tile.properties.seasons && tile.properties.seasons[season]) {
+      const seasonData = tile.properties.seasons[season];
+      if (tile.type === 'tree') {
+        if (season === 'winter') description += ' Its branches are bare but frost-covered.';
+        else if (season === 'spring') description += ' New growth emerges from its branches.';
+        else if (season === 'summer') description += ' It\'s in full bloom with dense foliage.';
+        else if (season === 'autumn') description += ' Leaves are turning golden and falling.';
+      } else if (tile.type === 'flowers') {
+        if (season === 'winter') description += ' Dormant for the season.';
+        else description += ' Blooming brightly with bioluminescence.';
+      }
+    }
+
+    // Weather interactions
+    const weather = timeSystem.weather;
+    if (weather.includes('rain') && tile.type === 'grass') {
+      description += ' Droplets bead on the luminescent blades.';
+    } else if (weather.includes('snow') && (tile.type === 'tree' || tile.type === 'bush')) {
+      description += ' Dusted with snow.';
+    }
+
+    return {
+      name: tile.properties.name,
+      description: description,
+      harvestable: tile.properties.harvestable && (!tile.lastHarvested || (Date.now() - tile.lastHarvested) >= 300000),
+      interactive: tile.properties.interactive
+    };
   }
 
   canMoveTo(x, y) {

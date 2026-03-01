@@ -57,10 +57,19 @@ export class Renderer {
                     const tile = world.getTile(x, y);
                     let char = tile.char;
                     
+                    // Use seasonal appearance
+                    const season = timeSystem.getSeason();
+                    if (tile.properties && tile.properties.seasonal) {
+                      char = world.getSeasonalTileChar(tile, season);
+                    }
+                    
                     // Modify display based on time/weather
                     if (timeSystem.isDark()) {
                       if (Math.abs(x - player.x) > 5 || Math.abs(y - player.y) > 5) {
                         char = ' ';
+                      } else if ((tile.type === 'flowers' || tile.type === 'grass') && Math.abs(x - player.x) <= 3 && Math.abs(y - player.y) <= 3) {
+                        // Bioluminescent plants glow at night when nearby
+                        char = char;
                       }
                     }
                     output += char;

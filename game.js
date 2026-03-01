@@ -115,6 +115,18 @@ class Game {
       case 'unequip':
         if (target) this.removeClothing(target);
         break;
+      case 'examine':
+      case 'inspect':
+        this.examine(target);
+        break;
+      case 'harvest':
+      case 'gather':
+        this.harvest();
+        break;
+      case 'touch':
+      case 'feel':
+        this.touch();
+        break;
       case 'save':
         this.saveGame();
         break;
@@ -598,10 +610,88 @@ class Game {
     }
   }
 
+  examine(target) {
+    if (!target) {
+      // Examine the tile under player
+      const tileInfo = this.world.examineTile(this.player.x, this.player.y, this.timeSystem);
+      this.addMessage(`=== ${tileInfo.name.toUpperCase()} ===`, 'system');
+      this.addMessage(tileInfo.description);
+      if (tileInfo.harvestable) {
+        this.addMessage('You could harvest something from here.', 'interaction');
+      }
+      if (tileInfo.interactive) {
+        this.addMessage('You can interact with this.', 'interaction');
+      }
+    } else {
+      // Examine NPC or item
+      const npc = this.world.findNPCNear(this.player.x, this.player.y, target);
+      if (npc) {
+        this.addMessage(`${npc.name} - ${npc.description}`);
+        this.addMessage(`Currently ${npc.getCurrentActivity(this.timeSystem)}.`);
+      } else {
+        const item = this.player.inventory.find(i => i.name.toLowerCase().includes(target));
+        if (item) {
+          this.addMessage(`${item.name} - ${item.description}`);
+          this.addMessage(`Weight: ${item.weight || 1}`);
+        } else {
+          this.addMessage(`You don't see "${target}" to examine.`);
+        }
+      }
+    }
+  }
+
+  harvest() {
+    const season = this.timeSystem.getSeason();
+    const result = this.world.harvestTile(this.player.x, this.player.y, season);
+    
+    this.addMessage(result.message);
+    
+    if (result.success) {
+      const item = new Item(result.item, `Harvested from the environment`, false, 0, 0, 0.2);
+      
+      // Check pocket capacity
+      const newWeight = this.player.getInventoryWeight() + (item.weight || 0.2);
+      if (newWeight > this.player.getPocketCapacity()) {
+        this.addMessage(`Your pockets are full! The ${item.name} falls to the ground.`, 'combat');
+        this.world.addItem(item, this.player.x, this.player.y);
+      } else {
+        this.player.addItem(item);
+        this.addMessage(`Added ${item.name} to inventory.`);
+      }
+    }
+  }
+
+  touch() {
+    const tile = this.world.getTile(this.player.x, this.player.y);
+    
+    if (tile.type === 'fountain') {
+      this.addMessage('You touch the water. Holographic memories swirl around you - fragments of conversations, laughter, a proposal...', 'interaction');
+    } else if (tile.type === 'bush') {
+      this.addMessage('The bush rustles gently in response to your touch, leaves quivering with artificial intelligence.', 'interaction');
+    } else if (tile.type === 'tree') {
+      this.addMessage('You feel a faint electric tingle from the bio-enhanced bark. The tree hums softly.', 'interaction');
+    } else if (tile.type === 'grass') {
+      this.addMessage('The grass glows slightly brighter where you touch it, leaving a brief luminescent footprint.', 'interaction');
+    } else if (tile.type === 'flowers') {
+      this.addMessage('The neon petals pulse with color, cycling through the spectrum in response to your touch.', 'interaction');
+    } else if (tile.type === 'water') {
+      this.addMessage('Nanobots swarm to your fingertips, analyzing and cleaning. The water ripples with faint magic.', 'interaction');
+    } else if (tile.type === 'moss') {
+      this.addMessage('The data moss feels cool and slightly buzzing with stored information.', 'interaction');
+    } else if (tile.type === 'vine') {
+      this.addMessage('The neural vine recoils slightly, then gently wraps around your finger in greeting.', 'interaction');
+    } else if (tile.type === 'plaza') {
+      this.addMessage('The smart tiles adjust temperature beneath your hand, finding the perfect warmth.', 'interaction');
+    } else {
+      this.addMessage('Nothing particularly interesting happens.');
+    }
+  }
+
   showHelp() {
     this.addMessage('=== COMMANDS ===', 'system');
     this.addMessage('Movement: north/n, south/s, east/e, west/w (or arrow buttons)');
     this.addMessage('Actions: look [target], take [item], drop [item]');
+    this.addMessage('Environment: examine/inspect [target], harvest/gather, touch/feel');
     this.addMessage('Clothing: wear [item], remove [slot] (shirt/pants/jacket/shoes)');
     this.addMessage('Interaction: talk [npc], give [item] to [npc]');
     this.addMessage('Combat: attack [npc]');
