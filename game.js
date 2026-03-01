@@ -89,6 +89,29 @@ class Game {
       case 'wait':
         this.wait();
         break;
+      case 'open':
+        if (target) this.open(target);
+        break;
+      case 'close':
+        if (target) this.close(target);
+        break;
+      case 'loot':
+      case 'search':
+        if (target) this.loot(target);
+        else this.loot();
+        break;
+      case 'read':
+        if (target) this.read(target);
+        break;
+      case 'give':
+        this.give(target);
+        break;
+      case 'save':
+        this.saveGame();
+        break;
+      case 'load':
+        this.loadGame();
+        break;
       case 'help':
       case '?':
         this.showHelp();
@@ -139,18 +162,40 @@ class Game {
       
       const items = this.world.getItemsAt(this.player.x, this.player.y);
       if (items.length > 0) {
-        this.addMessage(`You see: ${items.map(i => i.name).join(', ')}`);
+        this.addMessage(`Items: ${items.map(i => i.name).join(', ')}`);
       }
 
       const npcs = this.world.getNPCsAt(this.player.x, this.player.y);
       if (npcs.length > 0) {
-        this.addMessage(`Present: ${npcs.map(n => n.name).join(', ')}`, 'interaction');
+        this.addMessage(`People: ${npcs.map(n => n.name).join(', ')}`, 'interaction');
+      }
+      
+      const container = this.world.getContainerAt(this.player.x, this.player.y);
+      if (container) {
+        const status = container.opened ? '(opened)' : '(closed)';
+        this.addMessage(`Container: ${container.name} ${status}`);
+      }
+      
+      const door = this.world.getDoorAt(this.player.x, this.player.y);
+      if (door) {
+        const status = door.open ? '(open)' : '(closed)';
+        this.addMessage(`Door: ${door.name} ${status}`);
+      }
+      
+      const obj = this.world.getInteractiveObjectAt(this.player.x, this.player.y);
+      if (obj) {
+        this.addMessage(`Object: ${obj.name}`);
       }
     } else {
       const npc = this.world.findNPCNear(this.player.x, this.player.y, target);
       if (npc) {
         this.addMessage(`${npc.name} - ${npc.description}`);
         this.addMessage(`${npc.name} is ${npc.getCurrentActivity(this.timeSystem)}.`);
+        if (npc.relationship > 20) {
+          this.addMessage(`${npc.name} seems friendly toward you.`, 'interaction');
+        } else if (npc.relationship < -20) {
+          this.addMessage(`${npc.name} appears hostile.`, 'interaction');
+        }
       } else {
         this.addMessage(`You don't see "${target}" here.`);
       }
@@ -158,16 +203,31 @@ class Game {
   }
 
   take(itemName) {
+    // Check ground items
     const items = this.world.getItemsAt(this.player.x, this.player.y);
-    const item = items.find(i => i.name.toLowerCase().includes(itemName));
+    const groundItem = items.find(i => i.name.toLowerCase().includes(itemName));
     
-    if (item) {
-      this.world.removeItem(item);
-      this.player.addItem(item);
-      this.addMessage(`You take the ${item.name}.`);
-    } else {
-      this.addMessage(`You don't see "${itemName}" here.`);
+    if (groundItem) {
+      this.world.removeItem(groundItem);
+      this.player.addItem(groundItem);
+      this.addMessage(`You take the ${groundItem.name}.`);
+      return;
     }
+    
+    // Check container
+    const container = this.world.getContainerAt(this.player.x, this.player.y);
+    if (container && container.opened) {
+      const containerItem = container.contents.find(i => i.name.toLowerCase().includes(itemName));
+      if (containerItem) {
+        const index = container.contents.indexOf(containerItem);
+        container.contents.splice(index, 1);
+        this.player.addItem(containerItem);
+        this.addMessage(`You take the ${containerItem.name} from the ${container.name}.`);
+        return;
+      }
+    }
+    
+    this.addMessage(`You don't see "${itemName}" here.`);
   }
 
   drop(itemName) {
@@ -198,6 +258,10 @@ class Game {
     if (npc) {
       const dialogue = npc.getDialogue(this.timeSystem, this.player);
       this.addMessage(`${npc.name}: "${dialogue}"`, 'interaction');
+      npc.rememberInteraction('talk', { time: this.timeSystem.hour });
+      if (!npc.hostile) {
+        npc.changeRelationship(1);
+      }
     } else {
       this.addMessage(`You don't see "${npcName}" nearby.`);
     }
@@ -247,12 +311,193 @@ class Game {
     this.addMessage('Time passes...');
   }
 
+  loot(target) {
+    const container = this.world.getContainerAt(this.player.x, this.player.y);
+    
+    if (container) {
+      if (!container.opened) {
+        container.opened = true;
+        this.addMessage(`You open the ${container.name}.`);
+      }
+      
+      if (container.contents.length === 0) {
+        this.addMessage('The container is empty.');
+      } else {
+        this.addMessage(`The ${container.name} contains:`);
+        container.contents.forEach(item => {
+          this.addMessage(`  ${item.name} - ${item.description}`);
+        });
+        this.addMessage('Use "take [item]" to loot items.');
+      }
+    } else if (target) {
+      const npc = this.world.findNPCNear(this.player.x, this.player.y, target);
+      if (npc && npc.health <= 0) {
+        if (npc.inventory.length === 0) {
+          this.addMessage(`${npc.name} has nothing on them.`);
+        } else {
+          this.addMessage(`You search ${npc.name} and find:`);
+          npc.inventory.forEach(item => {
+            this.world.addItem(item, this.player.x, this.player.y);
+            this.addMessage(`  ${item.name}`);
+          });
+          npc.inventory = [];
+        }
+      } else {
+        this.addMessage(`You can't loot that.`);
+      }
+    } else {
+      this.addMessage('What do you want to search?');
+    }
+  }
+  
+  open(target) {
+    const container = this.world.getContainerAt(this.player.x, this.player.y);
+    if (container && target.includes(container.type)) {
+      if (container.opened) {
+        this.addMessage('It\'s already open.');
+      } else {
+        container.opened = true;
+        this.addMessage(`You open the ${container.name}.`);
+      }
+      return;
+    }
+    
+    const door = this.world.getDoorAt(this.player.x, this.player.y);
+    if (door && target.includes('door')) {
+      if (door.open) {
+        this.addMessage('It\'s already open.');
+      } else {
+        door.open = true;
+        this.addMessage(`You open the ${door.name}.`);
+      }
+      return;
+    }
+    
+    this.addMessage(`You can't open that.`);
+  }
+  
+  close(target) {
+    const door = this.world.getDoorAt(this.player.x, this.player.y);
+    if (door && target.includes('door')) {
+      if (!door.open) {
+        this.addMessage('It\'s already closed.');
+      } else {
+        door.open = false;
+        this.addMessage(`You close the ${door.name}.`);
+      }
+      return;
+    }
+    
+    this.addMessage(`You can't close that.`);
+  }
+  
+  read(target) {
+    const obj = this.world.getInteractiveObjectAt(this.player.x, this.player.y);
+    if (obj && obj.type === 'sign' && target.includes('sign')) {
+      this.addMessage(`The sign reads: "${obj.text}"`, 'interaction');
+    } else {
+      this.addMessage(`You can't read that.`);
+    }
+  }
+  
+  give(target) {
+    const parts = target.split(' to ');
+    if (parts.length !== 2) {
+      this.addMessage('Usage: give [item] to [npc]');
+      return;
+    }
+    
+    const itemName = parts[0].trim();
+    const npcName = parts[1].trim();
+    
+    const item = this.player.inventory.find(i => i.name.toLowerCase().includes(itemName));
+    const npc = this.world.findNPCNear(this.player.x, this.player.y, npcName);
+    
+    if (!item) {
+      this.addMessage(`You don't have "${itemName}".`);
+    } else if (!npc) {
+      this.addMessage(`You don't see "${npcName}" nearby.`);
+    } else {
+      this.player.removeItem(item);
+      npc.addItem(item);
+      npc.changeRelationship(10);
+      this.addMessage(`You give the ${item.name} to ${npc.name}.`);
+      this.addMessage(`${npc.name}: "Thank you! How kind of you."`, 'interaction');
+      npc.rememberInteraction('gift', { item: item.name });
+    }
+  }
+  
+  saveGame() {
+    const saveData = {
+      player: {
+        x: this.player.x,
+        y: this.player.y,
+        health: this.player.health,
+        inventory: this.player.inventory.map(item => ({
+          name: item.name,
+          description: item.description,
+          consumable: item.consumable
+        }))
+      },
+      time: {
+        minute: this.timeSystem.minute,
+        hour: this.timeSystem.hour,
+        day: this.timeSystem.day,
+        month: this.timeSystem.month,
+        year: this.timeSystem.year,
+        weather: this.timeSystem.weather
+      },
+      world: this.world.serialize()
+    };
+    
+    localStorage.setItem('mudSave', JSON.stringify(saveData));
+    this.addMessage('Game saved!', 'system');
+  }
+  
+  loadGame() {
+    const saveData = localStorage.getItem('mudSave');
+    if (!saveData) {
+      this.addMessage('No save file found.', 'system');
+      return;
+    }
+    
+    try {
+      const data = JSON.parse(saveData);
+      
+      // Restore player
+      this.player.x = data.player.x;
+      this.player.y = data.player.y;
+      this.player.health = data.player.health;
+      this.player.inventory = data.player.inventory.map(itemData =>
+        new (await import('./item.js')).Item(itemData.name, itemData.description, itemData.consumable)
+      );
+      
+      // Restore time
+      this.timeSystem.minute = data.time.minute;
+      this.timeSystem.hour = data.time.hour;
+      this.timeSystem.day = data.time.day;
+      this.timeSystem.month = data.time.month;
+      this.timeSystem.year = data.time.year;
+      this.timeSystem.weather = data.time.weather;
+      
+      // Restore world
+      this.world.deserialize(data.world);
+      
+      this.addMessage('Game loaded!', 'system');
+    } catch (e) {
+      this.addMessage('Error loading save file.', 'system');
+    }
+  }
+  
   showHelp() {
     this.addMessage('=== COMMANDS ===', 'system');
     this.addMessage('Movement: north/n, south/s, east/e, west/w (or arrow buttons)');
     this.addMessage('Actions: look [target], take [item], drop [item]');
-    this.addMessage('Interaction: talk [npc], attack [npc], use [item]');
-    this.addMessage('Info: inventory/inv, wait, help');
+    this.addMessage('Interaction: talk [npc], give [item] to [npc]');
+    this.addMessage('Combat: attack [npc]');
+    this.addMessage('World: open/close [door/chest], loot/search [container]');
+    this.addMessage('Items: use [item], read [sign], inventory/inv');
+    this.addMessage('System: save, load, wait, help');
   }
 
   addMessage(text, type = 'normal') {

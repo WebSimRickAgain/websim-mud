@@ -36,20 +36,37 @@ export class Renderer {
           if (npc) {
             output += npc.hostile ? 'B' : 'N';
           } else {
-            const item = world.items.find(i => i.x === x && i.y === y);
-            if (item) {
-              output += 'i';
+            const container = world.getContainerAt(x, y);
+            if (container) {
+              const chars = { chest: '⌂', barrel: 'Ω', crate: '□' };
+              output += chars[container.type] || 'C';
             } else {
-              const tile = world.getTile(x, y);
-              let char = tile.char;
-              
-              // Modify display based on time/weather
-              if (timeSystem.isDark()) {
-                if (Math.abs(x - player.x) > 5 || Math.abs(y - player.y) > 5) {
-                  char = ' ';
+              const door = world.getDoorAt(x, y);
+              if (door) {
+                output += door.open ? '/' : '+';
+              } else {
+                const obj = world.getInteractiveObjectAt(x, y);
+                if (obj) {
+                  const chars = { sign: '†', bench: '▬' };
+                  output += chars[obj.type] || '?';
+                } else {
+                  const item = world.items.find(i => i.x === x && i.y === y);
+                  if (item) {
+                    output += 'i';
+                  } else {
+                    const tile = world.getTile(x, y);
+                    let char = tile.char;
+                    
+                    // Modify display based on time/weather
+                    if (timeSystem.isDark()) {
+                      if (Math.abs(x - player.x) > 5 || Math.abs(y - player.y) > 5) {
+                        char = ' ';
+                      }
+                    }
+                    output += char;
+                  }
                 }
               }
-              output += char;
             }
           }
         }
