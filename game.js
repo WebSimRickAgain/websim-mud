@@ -207,32 +207,77 @@ class Game {
         this.addMessage(`Exit ${transition.name}`, 'system');
       }
       
-      const items = this.world.getItemsAt(this.player.x, this.player.y);
-      if (items.length > 0) {
-        this.addMessage(`Items: ${items.map(i => i.name).join(', ')}`);
+      // Look in a 3-tile radius
+      const lookRadius = 3;
+      const nearbyItems = this.world.items.filter(item => 
+        Math.abs(item.x - this.player.x) <= lookRadius && 
+        Math.abs(item.y - this.player.y) <= lookRadius
+      );
+      
+      const nearbyNPCs = this.world.npcs.filter(npc => 
+        Math.abs(npc.x - this.player.x) <= lookRadius && 
+        Math.abs(npc.y - this.player.y) <= lookRadius
+      );
+      
+      const nearbyContainers = this.world.containers.filter(c => 
+        Math.abs(c.x - this.player.x) <= lookRadius && 
+        Math.abs(c.y - this.player.y) <= lookRadius
+      );
+      
+      const nearbyDoors = this.world.doors.filter(d => 
+        Math.abs(d.x - this.player.x) <= lookRadius && 
+        Math.abs(d.y - this.player.y) <= lookRadius
+      );
+      
+      const nearbyObjects = this.world.interactiveObjects.filter(o => 
+        Math.abs(o.x - this.player.x) <= lookRadius && 
+        Math.abs(o.y - this.player.y) <= lookRadius
+      );
+      
+      // Items on current tile
+      const itemsHere = nearbyItems.filter(item => item.x === this.player.x && item.y === this.player.y);
+      if (itemsHere.length > 0) {
+        this.addMessage(`At your feet: ${itemsHere.map(i => i.name).join(', ')}`);
+      }
+      
+      // Nearby items
+      const itemsNearby = nearbyItems.filter(item => !(item.x === this.player.x && item.y === this.player.y));
+      if (itemsNearby.length > 0) {
+        this.addMessage(`Nearby items: ${itemsNearby.map(i => i.name).join(', ')}`);
       }
 
-      const npcs = this.world.getNPCsAt(this.player.x, this.player.y);
-      if (npcs.length > 0) {
-        this.addMessage(`People: ${npcs.map(n => n.name).join(', ')}`, 'interaction');
+      // NPCs
+      if (nearbyNPCs.length > 0) {
+        nearbyNPCs.forEach(npc => {
+          const dist = Math.abs(npc.x - this.player.x) + Math.abs(npc.y - this.player.y);
+          const proximity = dist === 0 ? 'right here' : dist === 1 ? 'very close' : 'nearby';
+          const activity = npc.getCurrentActivity(this.timeSystem);
+          this.addMessage(`${npc.name} (${proximity}) - ${activity}`, 'interaction');
+        });
       }
       
-      const container = this.world.getContainerAt(this.player.x, this.player.y);
-      if (container) {
-        const status = container.opened ? '(opened)' : '(closed)';
-        this.addMessage(`Container: ${container.name} ${status}`);
-      }
+      // Containers
+      nearbyContainers.forEach(c => {
+        const dist = Math.abs(c.x - this.player.x) + Math.abs(c.y - this.player.y);
+        const proximity = dist === 0 ? 'here' : 'nearby';
+        const status = c.opened ? '(opened)' : '(closed)';
+        this.addMessage(`${c.name} ${status} (${proximity})`);
+      });
       
-      const door = this.world.getDoorAt(this.player.x, this.player.y);
-      if (door) {
-        const status = door.open ? '(open)' : '(closed)';
-        this.addMessage(`Door: ${door.name} ${status}`);
-      }
+      // Doors
+      nearbyDoors.forEach(d => {
+        const dist = Math.abs(d.x - this.player.x) + Math.abs(d.y - this.player.y);
+        const proximity = dist === 0 ? 'here' : 'nearby';
+        const status = d.open ? '(open)' : '(closed)';
+        this.addMessage(`${d.name} ${status} (${proximity})`);
+      });
       
-      const obj = this.world.getInteractiveObjectAt(this.player.x, this.player.y);
-      if (obj) {
-        this.addMessage(`Object: ${obj.name}`);
-      }
+      // Objects
+      nearbyObjects.forEach(o => {
+        const dist = Math.abs(o.x - this.player.x) + Math.abs(o.y - this.player.y);
+        const proximity = dist === 0 ? 'here' : 'nearby';
+        this.addMessage(`${o.name} (${proximity})`);
+      });
     } else {
       const npc = this.world.findNPCNear(this.player.x, this.player.y, target);
       if (npc) {
